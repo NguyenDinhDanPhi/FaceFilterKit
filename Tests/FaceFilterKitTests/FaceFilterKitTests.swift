@@ -1,6 +1,25 @@
-import Testing
-@testable import FaceFilterKit
+//
+//  FaceFilterKitTests.swift
+//  FaceFilterKitTests
+//
 
-@Test func example() async throws {
-    // Write your test here and use APIs like `#expect(...)` to check expected conditions.
+import XCTest
+import FaceFilterKit
+import FaceFilterTesting
+
+final class FaceFilterKitSmokeTests: XCTestCase {
+    func testUmbrellaExportsCore() {
+        // `@_exported import FaceFilterCore` trong target umbrella.
+        let id: FaceFilterID = "com.example.smoke"
+        XCTAssertEqual(id.rawValue, "com.example.smoke")
+
+        let registry = FilterRegistry()
+        XCTAssertTrue(registry.activeFilterIDs.isEmpty)
+    }
+
+    func testTestingFixturesAreAvailable() {
+        let face = FaceObservation.fixture()
+        XCTAssertEqual(face.eyeDistance, 120, accuracy: 0.001)
+        XCTAssertEqual(FaceTrackingResult.fixture(faces: [face]).faces.count, 1)
+    }
 }

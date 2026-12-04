@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos-test:
+    name: swift test (macOS)
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode 15.4 (Swift 5.9+ tối thiểu)
+        run: sudo xcode-select -s /Applications/Xcode_15.4.app
+
+      - name: Toolchain
+        run: swift --version
+
+      - name: Build (kèm test targets)
+        run: swift build --build-tests
+
+      - name: Test
+        run: swift test
+
+  ios-build:
+    name: iOS Simulator build
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode 15.4
+        run: sudo xcode-select -s /Applications/Xcode_15.4.app
+
+      - name: Build cho iOS Simulator
+        run: |
+          xcodebuild build \
+            -scheme FaceFilterKit \
+            -destination 'generic/platform=iOS Simulator' \
+            -skipPackagePluginValidation \
+            CODE_SIGNING_ALLOWED=NO

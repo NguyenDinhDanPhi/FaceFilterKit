@@ -1,8 +1,23 @@
+# macOS
 .DS_Store
+
+# Swift Package Manager
+.build/
 /.build
+.swiftpm/
 /Packages
-xcuserdata/
+Package.resolved
+
+# Xcode
 DerivedData/
+build/
+*.xcuserstate
+xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
 .swiftpm/configuration/registries.json
 .swiftpm/xcode/package.xcworkspace/contents.xcworkspacedata
+
+# Misc
 .netrc
+*.ipa
+*.dSYM.zip
