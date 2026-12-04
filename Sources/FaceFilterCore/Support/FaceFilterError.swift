@@ -33,6 +33,9 @@ public struct FaceFilterError: Error, Sendable, Equatable, LocalizedError, Custo
         public static let duplicateFilterID = Code(rawValue: "duplicateFilterID")
         public static let assetNotFound = Code(rawValue: "assetNotFound")
 
+        // Tracking
+        public static let trackingFailed = Code(rawValue: "trackingFailed")
+
         // Ghi ảnh / video
         public static let recordingFailed = Code(rawValue: "recordingFailed")
         public static let photoCaptureFailed = Code(rawValue: "photoCaptureFailed")

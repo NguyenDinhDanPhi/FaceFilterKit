@@ -46,6 +46,19 @@ public struct FaceLandmark: Hashable, Sendable, Codable, RawRepresentable,
     public static let leftEyebrow = FaceLandmark("leftEyebrow")
     public static let rightEyebrow = FaceLandmark("rightEyebrow")
 
+    // MARK: - Vùng landmark
+
+    public static let leftEyeContour = FaceLandmark("leftEyeContour")
+    public static let rightEyeContour = FaceLandmark("rightEyeContour")
+    public static let leftEyebrowContour = FaceLandmark("leftEyebrowContour")
+    public static let rightEyebrowContour = FaceLandmark("rightEyebrowContour")
+    public static let noseContour = FaceLandmark("noseContour")
+    public static let noseCrest = FaceLandmark("noseCrest")
+    public static let outerLips = FaceLandmark("outerLips")
+    public static let innerLips = FaceLandmark("innerLips")
+    public static let faceContour = FaceLandmark("faceContour")
+    public static let medianLine = FaceLandmark("medianLine")
+
     public init(from decoder: Decoder) throws {
         self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
     }

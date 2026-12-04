@@ -28,14 +28,26 @@ public struct FaceAnchor: Sendable {
 
     // MARK: - Anchor chuẩn
 
-    public static let eyesCenter = FaceAnchor(id: "eyesCenter", resolve: FaceAnchor.eyesCenterPoint)
-    public static let noseTip = FaceAnchor(id: "noseTip", resolve: FaceAnchor.noseTipPoint)
+    public static let eyesCenter = FaceAnchor(id: "eyesCenter") { face in
+        FaceAnchor.eyesCenterPoint(face)
+    }
+    public static let noseTip = FaceAnchor(id: "noseTip") { face in
+        FaceAnchor.noseTipPoint(face)
+    }
     /// Giữa đáy mũi và mép môi trên (như bản Streaming).
-    public static let upperLip = FaceAnchor(id: "upperLip", resolve: FaceAnchor.upperLipPoint)
-    public static let mouthCenter = FaceAnchor(id: "mouthCenter", resolve: FaceAnchor.mouthCenterPoint)
-    public static let chin = FaceAnchor(id: "chin", resolve: FaceAnchor.chinPoint)
+    public static let upperLip = FaceAnchor(id: "upperLip") { face in
+        FaceAnchor.upperLipPoint(face)
+    }
+    public static let mouthCenter = FaceAnchor(id: "mouthCenter") { face in
+        FaceAnchor.mouthCenterPoint(face)
+    }
+    public static let chin = FaceAnchor(id: "chin") { face in
+        FaceAnchor.chinPoint(face)
+    }
     /// Ước lượng từ lông mày + mắt.
-    public static let forehead = FaceAnchor(id: "forehead", resolve: FaceAnchor.foreheadPoint)
+    public static let forehead = FaceAnchor(id: "forehead") { face in
+        FaceAnchor.foreheadPoint(face)
+    }
 
     /// Anchor tự định nghĩa trong code.
     public static func custom(id: String,

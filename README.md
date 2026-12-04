@@ -5,10 +5,9 @@ Swift package cho filter AR gắn lên khuôn mặt: tracking (Vision/ARKit), fi
 chụp và video đều có filter.
 
 - Yêu cầu: **Swift 5.9+ / Xcode 15.x+**, iOS 15+ (macOS 12+ chỉ để `swift test`
-  Core trên máy dev/CI).
-- Trạng thái: **Phase 0, 0.5, 1, 1.5 đã xong** (package Core + demo placement
-  playground, chưa commit). Phase 2–8 đang là khung target chờ triển khai
-  (xem `docs/FaceFilterKit_Plan_2026-12-04.md`).
+  Core/Tracking trên máy dev/CI).
+- Trạng thái: Core, Vision tracking và demo placement/still-image đã xong
+  (chưa commit). Camera, renderer, UI và các module 3D/ARKit còn là khung.
 - Không có dependency bên ngoài.
 
 ## Cài đặt
@@ -27,18 +26,33 @@ Trước `1.0.0` chưa có tag; Example app dùng local package
 
 | Target | Trạng thái | Nội dung |
 |---|---|---|
-| `FaceFilterCore` | **Phase 1** | model, tọa độ, One Euro, registry, pipeline, protocol |
-| `FaceFilterTesting` | **Phase 1** | mock provider/frame source/renderer, fixture |
-| `FaceFilterTracking` | Phase 2 | Vision provider |
+| `FaceFilterCore` | Đã có | model, tọa độ, One Euro, registry, pipeline, protocol |
+| `FaceFilterTesting` | Đã có | mock provider/frame source/renderer, fixture |
+| `FaceFilterTracking` | Đã có | Vision landmark mapper, detection scheduler, provider |
 | `FaceFilterRendering` | Phase 3 | renderer 2D Core Image |
 | `FaceFilterBuiltIns` | Phase 3 | kính, râu 2D |
 | `FaceFilterCamera` | Phase 4 | `AVCaptureSession`, quay, chụp |
 | `FaceFilterUI` | Phase 4 | preview UIKit/SwiftUI |
-| `FaceFilterKit` | Phase 4 | facade `FaceFilterSession` (hiện export Core) |
+| `FaceFilterKit` | Đang dựng | umbrella export Core + Tracking; facade `FaceFilterSession` ở phase 4 |
 | `FaceFilterARKit` | Phase 8 | ARKit frame source + provider |
 | `FaceFilterRealityKit` | Phase 7 | renderer 3D, iOS 18+ |
 
 ## Dùng nhanh (Core)
+
+### Vision tracking
+
+```swift
+import FaceFilterKit
+
+let provider = VisionFaceTrackingProvider()          // iOS/macOS
+let pipeline = FaceFilterPipeline(registry: registry,
+                                  trackingProvider: provider,
+                                  renderer: renderer)
+
+// Ảnh tĩnh: detect trực tiếp, không cần camera.
+let faces = try await provider.detect(in: cgImage)
+```
+
 
 Filter chỉ **mô tả** layer, renderer vẽ. Cùng một filter chạy được với renderer
 2D và 3D.
@@ -70,8 +84,8 @@ try registry.register(HatFilter())
 registry.activate("com.example.hat")
 
 let pipeline = FaceFilterPipeline(registry: registry,
-                                  trackingProvider: provider,   // phase 2 (Vision)
-                                  renderer: renderer)           // phase 3 (Core Image)
+                                  trackingProvider: VisionFaceTrackingProvider(),
+                                  renderer: renderer)           // Core Image renderer
 let filteredFrame = pipeline.process(frame)   // gọi trên queue video
 ```
 
@@ -110,6 +124,10 @@ xcodebuild build -scheme FaceFilterKit -destination 'generic/platform=iOS Simula
 ```
 
 CI GitHub Actions chạy `swift test` và build iOS Simulator với Xcode 15.4.
+
+> Vision face landmarks **không chạy trên iOS Simulator** (Apple không hỗ trợ
+> inference trên simulator); test Vision chạy trên macOS. Trên máy thật,
+> `VisionFaceTrackingProvider` chạy bình thường.
 
 ## Tài liệu
 

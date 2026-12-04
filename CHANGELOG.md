@@ -26,16 +26,27 @@ bắt đầu từ `1.0.0`.
   - Renderer port và pipeline: `FaceFilterRenderer`, `FaceFilterPipeline`,
     `PipelineMetrics`.
   - `FaceFilterTesting`: mock provider/frame source/renderer và fixture.
-- Các module ngoài Core (`FaceFilterTracking`, `FaceFilterCamera`,
-  `FaceFilterRendering`, `FaceFilterBuiltIns`, `FaceFilterUI`, `FaceFilterARKit`,
-  `FaceFilterRealityKit`) hiện là khung chờ triển khai.
+- `FaceFilterTracking`:
+  - `VisionLandmarkMapper`: Vision → `FaceObservation`, lật trục y, pupil fallback
+    về eye, roll từ đường nối hai mắt, map landmark region.
+  - `DetectionScheduler`: detect 1/N frame, bỏ frame khi bận, generation token
+    cho `reset()`.
+  - `VisionFaceTrackingProvider`: `submit`/`latestResult`, `inputFaceObservations`,
+    `detect(in:)`, giới hạn số mặt.
+  - Umbrella `FaceFilterKit` export `FaceFilterTracking`.
+- Các module còn lại (`FaceFilterCamera`, `FaceFilterRendering`,
+  `FaceFilterBuiltIns`, `FaceFilterUI`, `FaceFilterARKit`, `FaceFilterRealityKit`)
+  hiện là khung chờ triển khai.
 
 ### Tests
 
-- 111 unit test cho `FaceFilterCore` chạy bằng `swift test` trên macOS: model,
-  tọa độ, One Euro, unwrap góc, presence, track matcher, preset/custom sticker,
-  decode JSON, registry, pipeline (z-order, nhiều mặt, fallback 2D, lỗi renderer).
-- Độ phủ `FaceFilterCore`: 93.5% dòng, 88.5% vùng.
-- Build iOS Simulator (deployment target 15.0) pass.
+- 127 unit test chạy bằng `swift test` trên macOS: Core (model, tọa độ, One Euro,
+  presence, track matcher, sticker/JSON, registry, pipeline) và Vision (mapper,
+  scheduler, detect ảnh thật, roll/yaw, ảnh không mặt).
+- Độ phủ `FaceFilterCore`: 93.6% dòng, 88.7% vùng.
+- Fixture ảnh mặt public domain trong `Tests/FaceFilterTrackingTests/Fixtures/`,
+  có README ghi nguồn và giấy phép.
+- Build iOS Simulator (deployment target 15.0) pass. Vision face landmarks không
+  chạy trên simulator (giới hạn của Apple); test Vision chạy trên macOS.
 
 [Unreleased]: https://github.com/danphi/FaceFilterKit/commits/main

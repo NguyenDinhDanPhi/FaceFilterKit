@@ -53,7 +53,7 @@ public extension FaceObservation {
         landmarks.setRegion([point(-0.2, -1.45),
                              point(0, -1.5),
                              point(0.2, -1.45)],
-                            for: FaceLandmark("outerLips"))
+                            for: .outerLips)
 
         let box = CGRect(x: eyeMid.x - eyeDistance * 1.4,
                          y: eyeMid.y - eyeDistance * 0.9,
