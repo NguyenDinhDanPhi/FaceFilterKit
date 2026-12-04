@@ -51,6 +51,7 @@ let package = Package(
         .testTarget(name: "FaceFilterRenderingTests", dependencies: ["FaceFilterRendering", "FaceFilterTesting"],
                     resources: [.copy("Golden")]),
         .testTarget(name: "FaceFilterBuiltInsTests", dependencies: ["FaceFilterBuiltIns", "FaceFilterRendering", "FaceFilterTesting"]),
+        .testTarget(name: "FaceFilterCameraTests", dependencies: ["FaceFilterCamera", "FaceFilterTesting"]),
         .testTarget(name: "FaceFilterKitTests", dependencies: ["FaceFilterKit", "FaceFilterTesting"]),
         .testTarget(name: "FaceFilterRealityKitTests", dependencies: ["FaceFilterRealityKit", "FaceFilterTesting"]),
     ]

@@ -65,3 +65,78 @@ final class DetectionSchedulerTests: XCTestCase {
         XCTAssertEqual(scheduler.nextAction(), .detect(generation: 0))
     }
 }
+
+final class AdaptiveDetectionTests: XCTestCase {
+
+    func testFramesPerDetectionCanBeChanged() {
+        let scheduler = DetectionScheduler(configuration: .init(framesPerDetection: 1))
+        XCTAssertEqual(scheduler.currentFramesPerDetection, 1)
+        XCTAssertEqual(scheduler.nextAction(), .detect(generation: 0))
+        XCTAssertTrue(scheduler.finish(generation: 0))
+
+        scheduler.setFramesPerDetection(3)
+        XCTAssertEqual(scheduler.currentFramesPerDetection, 3)
+        XCTAssertEqual(scheduler.nextAction(), .skip)
+        XCTAssertEqual(scheduler.nextAction(), .skip)
+        XCTAssertEqual(scheduler.nextAction(), .detect(generation: 0))
+        XCTAssertTrue(scheduler.finish(generation: 0))
+    }
+
+    func testSlowDetectionIncreasesN() {
+        let next = VisionFaceTrackingProvider.adaptiveFramesPerDetection(
+            current: 1,
+            detectionDuration: 0.05,
+            thermalState: .nominal,
+            frameRate: 30,
+            minimum: 1,
+            maximum: 4
+        )
+        XCTAssertEqual(next, 2)
+    }
+
+    func testFastDetectionDecreasesN() {
+        let next = VisionFaceTrackingProvider.adaptiveFramesPerDetection(
+            current: 3,
+            detectionDuration: 0.001,
+            thermalState: .nominal,
+            frameRate: 30,
+            minimum: 1,
+            maximum: 4
+        )
+        XCTAssertEqual(next, 2)
+    }
+
+    func testThermalStateRaisesN() {
+        let serious = VisionFaceTrackingProvider.adaptiveFramesPerDetection(
+            current: 1,
+            detectionDuration: 0.001,
+            thermalState: .serious,
+            frameRate: 30,
+            minimum: 1,
+            maximum: 4
+        )
+        XCTAssertGreaterThanOrEqual(serious, 2)
+
+        let critical = VisionFaceTrackingProvider.adaptiveFramesPerDetection(
+            current: 1,
+            detectionDuration: 0.001,
+            thermalState: .critical,
+            frameRate: 30,
+            minimum: 1,
+            maximum: 4
+        )
+        XCTAssertEqual(critical, 4)
+    }
+
+    func testAdaptiveClampsToRange() {
+        let next = VisionFaceTrackingProvider.adaptiveFramesPerDetection(
+            current: 10,
+            detectionDuration: 0.05,
+            thermalState: .nominal,
+            frameRate: 30,
+            minimum: 2,
+            maximum: 4
+        )
+        XCTAssertEqual(next, 4)
+    }
+}

@@ -86,13 +86,87 @@ public struct StickerFilter: FaceFilter {
 
         public init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
-            self.init(id: try container.decode(FaceFilterID.self, forKey: .id),
-                      displayName: try container.decodeIfPresent(String.self, forKey: .displayName),
-                      asset: try container.decode(AssetReference.self, forKey: .asset),
-                      placement: try container.decode(StickerPlacement.self, forKey: .placement),
-                      opacity: try container.decodeIfPresent(Float.self, forKey: .opacity) ?? 1,
-                      zIndex: try container.decodeIfPresent(Int.self, forKey: .zIndex),
-                      aspectRatio: try container.decodeIfPresent(CGFloat.self, forKey: .aspectRatio))
+            let configuration = Configuration(
+                id: try container.decode(FaceFilterID.self, forKey: .id),
+                displayName: try container.decodeIfPresent(String.self, forKey: .displayName),
+                asset: try container.decode(AssetReference.self, forKey: .asset),
+                placement: try container.decode(StickerPlacement.self, forKey: .placement),
+                opacity: try container.decodeIfPresent(Float.self, forKey: .opacity) ?? 1,
+                zIndex: try container.decodeIfPresent(Int.self, forKey: .zIndex),
+                aspectRatio: try container.decodeIfPresent(CGFloat.self, forKey: .aspectRatio)
+            )
+            try configuration.validate()
+            self = configuration
+        }
+
+        /// Decode JSON kèm thông báo lỗi có đường dẫn key.
+        public static func decode(from data: Data) throws -> Configuration {
+            do {
+                let configuration = try JSONDecoder().decode(Configuration.self, from: data)
+                try configuration.validate()
+                return configuration
+            } catch let error as FaceFilterError {
+                throw error
+            } catch {
+                throw FaceFilterError(.configurationFailed,
+                                      "StickerFilter JSON: \(Self.message(for: error))")
+            }
+        }
+
+        /// Đọc và decode JSON từ file.
+        public static func load(from url: URL) throws -> Configuration {
+            let data: Data
+            do {
+                data = try Data(contentsOf: url)
+            } catch {
+                throw FaceFilterError(.configurationFailed,
+                                      "Không đọc được \(url.lastPathComponent): \(error.localizedDescription)")
+            }
+            return try decode(from: data)
+        }
+
+        /// Kiểm tra các trường bắt buộc sau khi decode.
+        public func validate() throws {
+            guard asset.url != nil || !(asset.name ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw FaceFilterError(.configurationFailed,
+                                      "StickerFilter JSON: asset cần 'name' hoặc 'url'")
+            }
+            if let aspectRatio {
+                guard aspectRatio.isFinite, aspectRatio > 0 else {
+                    throw FaceFilterError(.configurationFailed,
+                                          "StickerFilter JSON: aspectRatio phải > 0")
+                }
+            }
+            guard opacity.isFinite, opacity >= 0, opacity <= 1 else {
+                throw FaceFilterError(.configurationFailed,
+                                      "StickerFilter JSON: opacity phải trong 0...1")
+            }
+        }
+
+        private static func message(for error: Error) -> String {
+            guard let decodingError = error as? DecodingError else {
+                return error.localizedDescription
+            }
+            switch decodingError {
+            case let .keyNotFound(key, context):
+                return "thiếu key '\(key.stringValue)' tại \(path(context.codingPath))"
+            case let .typeMismatch(type, context):
+                return "sai kiểu tại \(path(context.codingPath)), mong đợi \(type)"
+            case let .valueNotFound(type, context):
+                return "thiếu giá trị \(type) tại \(path(context.codingPath))"
+            case let .dataCorrupted(context):
+                return "dữ liệu không hợp lệ tại \(path(context.codingPath)): \(context.debugDescription)"
+            @unknown default:
+                return decodingError.localizedDescription
+            }
+        }
+
+        private static func path(_ codingPath: [CodingKey]) -> String {
+            guard !codingPath.isEmpty else { return "<root>" }
+            return codingPath.map { key in
+                if let index = key.intValue { return "[\(index)]" }
+                return key.stringValue
+            }.joined(separator: ".")
         }
     }
 
@@ -104,6 +178,16 @@ public struct StickerFilter: FaceFilter {
     public init(configuration: Configuration) {
         self.configuration = configuration
         self.asset = configuration.asset.filterAsset
+    }
+
+    /// Tạo filter từ JSON, lỗi decode có thông báo key rõ ràng.
+    public init(json data: Data) throws {
+        self.init(configuration: try Configuration.decode(from: data))
+    }
+
+    /// Tạo filter từ file JSON.
+    public init(jsonAt url: URL) throws {
+        self.init(configuration: try Configuration.load(from: url))
     }
 
     /// Cách ngắn: tỉ lệ ảnh lấy từ file (hoặc `aspectRatio`), các giá trị khác

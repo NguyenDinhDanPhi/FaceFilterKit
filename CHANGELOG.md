@@ -31,8 +31,9 @@ bắt đầu từ `1.0.0`.
     về eye, roll từ đường nối hai mắt, map landmark region.
   - `DetectionScheduler`: detect 1/N frame, bỏ frame khi bận, generation token
     cho `reset()`.
-  - `VisionFaceTrackingProvider`: `submit`/`latestResult`, `inputFaceObservations`,
-    `detect(in:)`, giới hạn số mặt.
+  - `VisionFaceTrackingProvider`: `submit`/`latestResult`, luôn detect lại vị trí
+    mặt mỗi lần (không dùng bounding box cũ), `detect(in:)`, giới hạn số mặt và
+    đổi `maximumFaces` khi đang chạy.
   - Umbrella `FaceFilterKit` export `FaceFilterTracking`.
 - `FaceFilterRendering`:
   - `CoreImageFilterRenderer` ghép sprite/`CoreImageLayerContent` lên frame.
@@ -41,19 +42,42 @@ bắt đầu từ `1.0.0`.
   - `PixelBufferPool` giới hạn buffer output; `AssetImageCache` giải mã/cache asset.
 - `FaceFilterBuiltIns`: `GlassesFilter`, `MustacheFilter`, `registerBuiltIns()`,
   ảnh PNG có alpha cho kính/râu.
-- Umbrella `FaceFilterKit` export thêm `FaceFilterRendering` và
-  `FaceFilterBuiltIns`.
-- Các module còn lại (`FaceFilterCamera`, `FaceFilterUI`, `FaceFilterARKit`,
-  `FaceFilterRealityKit`) hiện là khung chờ triển khai.
+- `FaceFilterCamera`:
+  - `CameraAuthorization`, `CameraConfiguration`, xoay frame tại connection
+    (`videoRotationAngle`/`videoOrientation`).
+  - `CameraFrameSource`: 420f, frame rate, đổi camera, gián đoạn, phục hồi sau
+    `mediaServicesWereReset`, audio tuỳ chọn.
+  - `PhotoCapturer` chụp từ frame đã vẽ; `MovieRecorder` (`AVAssetWriter`, video
+    H.264, audio AAC tuỳ chọn, mirror output, writer queue).
+- `FaceFilterUI`: `FaceFilterPreviewView` + `PreviewFrameSink`
+  (`AVSampleBufferDisplayLayer`), wrapper SwiftUI, `DebugOverlayView`.
+- `FaceFilterKit`: `FaceFilterSession`, `FaceFilterCameraView`, `Exports`; export
+  thêm Camera/UI. Session xử lý quyền, gián đoạn, vào nền, chụp/quay và
+  `recordingEvents`.
+- Umbrella `FaceFilterKit` export toàn bộ module iOS.
+- Phase 6:
+  - `maximumFaces` nhiều mặt, mỗi mặt một `FaceID`/smoother/presence; đổi runtime
+    bằng `FaceFilterSession.setMaximumFaces(_:)`.
+  - Decode JSON cho `StickerFilter`: `Configuration.decode/load`, validate asset,
+    opacity, aspectRatio; lỗi kèm coding path.
+  - Detection cadence tự chỉnh theo thời gian Vision và `thermalState`, có
+    `minimumFramesPerDetection`/`maximumFramesPerDetection`.
+  - `os_signpost` cho pipeline (tracking/smoothing/filter/render) và Vision detect.
+  - DocC: Getting Started, Coordinate Spaces, Custom Filters, Sticker Placement,
+    Permissions, Performance.
+- Demo đo trên iPhone 11 (iOS 26.6.2, Debug, 720p@30): 30–33 fps với 1 mặt,
+  30–32 fps với 2 mặt; render 4.1–10.2 ms. Chưa đo 60 fps.
+- Các module còn lại (`FaceFilterARKit`, `FaceFilterRealityKit`) hiện là khung.
 
 ### Tests
 
-- 148 unit test chạy bằng `swift test` trên macOS: Core (model, tọa độ, One Euro,
-  presence, track matcher, sticker/JSON, registry, pipeline), Vision (mapper,
-  scheduler, detect ảnh thật, roll/yaw, ảnh không mặt) và Rendering/BuiltIns
-  (buffer pool, asset cache, sprite scale/rotate/mirror/opacity/z-order,
-  fallback 3D, kính/râu).
-- Độ phủ `FaceFilterCore`: 93.9% dòng, 89.1% vùng.
+- 162 test chạy bằng `swift test` trên macOS: Core, Vision, Rendering và
+  BuiltIns (pipeline, tracking, adaptive cadence, sprite transform/opacity,
+  buffer pool, asset cache, kính/râu, JSON lỗi/thành công).
+- 14 test iOS-only chạy trên simulator: Camera (config, orientation, interruption,
+  photo, movie recorder) và Session với frame source/provider/renderer giả
+  (start/stop, capture photo, record video, maximumFaces).
+- Độ phủ `FaceFilterCore`: 93.8% dòng, 88.8% vùng.
 - Fixture ảnh mặt public domain trong `Tests/FaceFilterTrackingTests/Fixtures/`,
   có README ghi nguồn và giấy phép.
 - Build iOS Simulator (deployment target 15.0) pass. Vision face landmarks không

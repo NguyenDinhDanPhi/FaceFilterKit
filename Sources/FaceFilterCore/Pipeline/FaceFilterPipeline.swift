@@ -5,6 +5,7 @@
 
 import CoreMedia
 import Foundation
+import os
 
 /// Nhận frame, trả frame đã vẽ filter.
 ///
@@ -33,6 +34,7 @@ public final class FaceFilterPipeline: @unchecked Sendable {
 
     private let processLock = NSLock()
     private let state = LockedState(State())
+    private static let signpostLog = OSLog(subsystem: FaceFilterLog.subsystem, category: "Pipeline")
 
     public init(registry: FilterRegistry,
                 trackingProvider: any FaceTrackingProvider,
@@ -54,6 +56,9 @@ public final class FaceFilterPipeline: @unchecked Sendable {
         let frameStart = Self.now()
         let frameTime = Self.seconds(frame.timestamp)
         let delta = updateTimestampAndDelta(frame.timestamp, frameTime: frameTime)
+        let processID = OSSignpostID(log: Self.signpostLog)
+        os_signpost(.begin, log: Self.signpostLog, name: "PipelineProcess", signpostID: processID)
+        defer { os_signpost(.end, log: Self.signpostLog, name: "PipelineProcess", signpostID: processID) }
 
         let snapshot = registry.snapshot()
         guard !snapshot.isEmpty else {
@@ -65,10 +70,13 @@ public final class FaceFilterPipeline: @unchecked Sendable {
             return frame
         }
 
+        let trackingSignpost = OSSignpostID(log: Self.signpostLog)
+        os_signpost(.begin, log: Self.signpostLog, name: "Tracking", signpostID: trackingSignpost)
         let trackingStart = Self.now()
         trackingProvider.submit(frame)
         let result = trackingProvider.latestResult()
         let trackingTime = Self.now() - trackingStart
+        os_signpost(.end, log: Self.signpostLog, name: "Tracking", signpostID: trackingSignpost)
 
         guard let result, result.frameSize == frame.size else {
             state.withLock { state in
@@ -80,11 +88,14 @@ public final class FaceFilterPipeline: @unchecked Sendable {
             return frame
         }
 
+        let smoothingSignpost = OSSignpostID(log: Self.signpostLog)
+        os_signpost(.begin, log: Self.signpostLog, name: "Smoothing", signpostID: smoothingSignpost)
         let smoothingStart = Self.now()
         let tracked = matcher.assignIDs(to: result.faces, at: frameTime)
         let smoothed = smoother.smooth(tracked, at: frameTime)
         let visible = presence.update(faces: smoothed, at: frameTime)
         let smoothingTime = Self.now() - smoothingStart
+        os_signpost(.end, log: Self.signpostLog, name: "Smoothing", signpostID: smoothingSignpost)
 
         let context = FilterContext(frameSize: frame.size,
                                     timestamp: frame.timestamp,
@@ -92,6 +103,8 @@ public final class FaceFilterPipeline: @unchecked Sendable {
                                     cameraPosition: frame.cameraPosition,
                                     faces: visible)
 
+        let filterSignpost = OSSignpostID(log: Self.signpostLog)
+        os_signpost(.begin, log: Self.signpostLog, name: "Filters", signpostID: filterSignpost)
         let filterStart = Self.now()
         var layers: [FilterLayer] = []
         for filter in snapshot.filters {
@@ -100,6 +113,7 @@ public final class FaceFilterPipeline: @unchecked Sendable {
             }
         }
         let filterTime = Self.now() - filterStart
+        os_signpost(.end, log: Self.signpostLog, name: "Filters", signpostID: filterSignpost)
 
         // Renderer không hỗ trợ layer nào thì dùng fallback, không có thì bỏ qua.
         var unsupported: Set<FilterLayer.Kind> = []
@@ -134,6 +148,8 @@ public final class FaceFilterPipeline: @unchecked Sendable {
 
         let ordered = Self.stableSortByZIndex(drawable)
 
+        let renderSignpost = OSSignpostID(log: Self.signpostLog)
+        os_signpost(.begin, log: Self.signpostLog, name: "Render", signpostID: renderSignpost)
         let renderStart = Self.now()
         var output = frame
         var renderFailed = false
@@ -144,6 +160,7 @@ public final class FaceFilterPipeline: @unchecked Sendable {
             FaceFilterLog.error("Renderer \(type(of: renderer)) lỗi khi render: \(error)")
         }
         let renderTime = Self.now() - renderStart
+        os_signpost(.end, log: Self.signpostLog, name: "Render", signpostID: renderSignpost)
 
         state.withLock { state in
             state.latestFaces = visible

@@ -247,3 +247,84 @@ final class StickerConfigurationTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(StickerFilter.Configuration.self, from: data), configuration)
     }
 }
+
+final class StickerFilterJSONTests: XCTestCase {
+
+    private func decode(_ json: String) throws -> StickerFilter.Configuration {
+        try StickerFilter.Configuration.decode(from: Data(json.utf8))
+    }
+
+    func testFriendlyErrorForMissingRootKey() {
+        XCTAssertThrowsError(try decode("{}")) { error in
+            let faceFilterError = error as? FaceFilterError
+            XCTAssertEqual(faceFilterError?.code, .configurationFailed)
+            XCTAssertTrue(faceFilterError?.message.contains("id") == true)
+        }
+    }
+
+    func testFriendlyErrorForUnknownPreset() {
+        let json = """
+        { "id": "x", "asset": { "name": "a" }, "placement": "unknownPreset" }
+        """
+        XCTAssertThrowsError(try decode(json)) { error in
+            let faceFilterError = error as? FaceFilterError
+            XCTAssertEqual(faceFilterError?.code, .configurationFailed)
+            XCTAssertTrue(faceFilterError?.message.contains("placement") == true)
+        }
+    }
+
+    func testFriendlyErrorForMissingAsset() {
+        let json = """
+        { "id": "x", "asset": {}, "placement": "aboveHead" }
+        """
+        XCTAssertThrowsError(try decode(json)) { error in
+            let faceFilterError = error as? FaceFilterError
+            XCTAssertEqual(faceFilterError?.code, .configurationFailed)
+            XCTAssertTrue(faceFilterError?.message.contains("asset") == true)
+        }
+    }
+
+    func testFriendlyErrorForInvalidAspectRatio() {
+        let json = """
+        { "id": "x", "asset": { "name": "a" }, "placement": "eyes", "aspectRatio": 0 }
+        """
+        XCTAssertThrowsError(try decode(json)) { error in
+            XCTAssertEqual((error as? FaceFilterError)?.code, .configurationFailed)
+        }
+    }
+
+    func testLoadFromFile() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let url = directory.appendingPathComponent("sticker.json")
+        let json = """
+        { "id": "file", "asset": { "name": "hat" }, "placement": "aboveHead" }
+        """
+        try Data(json.utf8).write(to: url)
+
+        let configuration = try StickerFilter.Configuration.load(from: url)
+        XCTAssertEqual(configuration.id, "file")
+
+        let filter = try StickerFilter(jsonAt: url)
+        XCTAssertEqual(filter.id, "file")
+    }
+
+    func testDecodeFromDataConvenience() throws {
+        let json = """
+        { "id": "data", "asset": { "name": "hat" }, "placement": "eyes" }
+        """
+        let filter = try StickerFilter(json: Data(json.utf8))
+        XCTAssertEqual(filter.id, "data")
+    }
+
+    func testDirectJSONDecoderAlsoValidates() {
+        let json = """
+        { "id": "x", "asset": {}, "placement": "eyes" }
+        """
+        XCTAssertThrowsError(try JSONDecoder().decode(StickerFilter.Configuration.self,
+                                                      from: Data(json.utf8)))
+    }
+}

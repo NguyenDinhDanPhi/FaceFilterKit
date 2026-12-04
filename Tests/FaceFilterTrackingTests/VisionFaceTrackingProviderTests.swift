@@ -140,6 +140,52 @@ final class VisionFaceTrackingProviderTests: XCTestCase {
         XCTAssertEqual(CMTimeGetSeconds(result.timestamp), 1.0 / 30.0, accuracy: 1e-6)
     }
 
+    /// Regression: trước đây bounding box cũ được đưa vào `inputFaceObservations`,
+    /// Vision không detect lại nên box (và filter) đứng yên khi mặt di chuyển.
+    func testBoundingBoxFollowsFaceAcrossFrames() throws {
+        let provider = VisionFaceTrackingProvider(
+            configuration: .init(framesPerDetection: 1)
+        )
+        let face = try fixtureImage("face_frontal")
+        let left = canvas(placing: face, atX: 0)
+        let right = canvas(placing: face, atX: face.width)
+
+        let firstTime = CMTime(value: 1, timescale: 30)
+        provider.submit(VideoFrame(pixelBuffer: pixelBuffer(from: left), timestamp: firstTime))
+        XCTAssertTrue(waitUntil { provider.latestResult()?.timestamp == firstTime })
+        let firstBox = try XCTUnwrap(provider.latestResult()?.faces.first?.boundingBox)
+
+        // Scheduler bỏ frame khi Vision còn bận, nên submit lại tới khi có kết quả mới.
+        let secondTime = CMTime(value: 2, timescale: 30)
+        let secondFrame = VideoFrame(pixelBuffer: pixelBuffer(from: right), timestamp: secondTime)
+        XCTAssertTrue(waitUntil {
+            if provider.latestResult()?.timestamp == secondTime { return true }
+            provider.submit(secondFrame)
+            return false
+        })
+        let secondBox = try XCTUnwrap(provider.latestResult()?.faces.first?.boundingBox)
+
+        XCTAssertEqual(secondBox.midX - firstBox.midX, CGFloat(face.width), accuracy: CGFloat(face.width) * 0.1)
+        XCTAssertEqual(secondBox.midY, firstBox.midY, accuracy: CGFloat(face.height) * 0.1)
+    }
+
+    /// Ảnh rộng gấp đôi `image`, nền trơn, đặt `image` tại cạnh trái `x`.
+    private func canvas(placing image: CGImage, atX x: Int) -> CGImage {
+        let width = image.width * 2
+        let height = image.height
+        let context = CGContext(data: nil,
+                                width: width,
+                                height: height,
+                                bitsPerComponent: 8,
+                                bytesPerRow: width * 4,
+                                space: CGColorSpaceCreateDeviceRGB(),
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.setFillColor(CGColor(red: 0.5, green: 0.5, blue: 0.5, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        context.draw(image, in: CGRect(x: x, y: 0, width: image.width, height: image.height))
+        return context.makeImage()!
+    }
+
     func testResetClearsResult() throws {
         let provider = VisionFaceTrackingProvider(
             configuration: .init(framesPerDetection: 1)
@@ -165,5 +211,24 @@ final class VisionFaceTrackingProviderTests: XCTestCase {
         XCTAssertTrue(provider.capabilities.supportedCameraPositions.contains(.back))
         XCTAssertFalse(provider.capabilities.providesExpressions)
         XCTAssertNil(provider.capabilities.requiredFrameSource)
+    }
+}
+
+final class VisionProviderConfigurationTests: XCTestCase {
+
+    func testMaximumFacesCanChangeAtRuntime() {
+        let provider = VisionFaceTrackingProvider(configuration: .init(maximumFaces: 1))
+        XCTAssertEqual(provider.capabilities.maximumFaces, 1)
+
+        provider.setMaximumFaces(3)
+        XCTAssertEqual(provider.maximumFaces, 3)
+        XCTAssertEqual(provider.capabilities.maximumFaces, 3)
+    }
+
+    func testAdaptiveCadenceDefaults() {
+        let provider = VisionFaceTrackingProvider()
+        XCTAssertTrue(provider.configuration.adaptsDetectionRate)
+        XCTAssertEqual(provider.currentFramesPerDetection, 2)
+        XCTAssertEqual(provider.configuration.targetFrameRate, 30)
     }
 }

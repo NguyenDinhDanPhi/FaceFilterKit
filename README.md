@@ -6,8 +6,9 @@ chụp và video đều có filter.
 
 - Yêu cầu: **Swift 5.9+ / Xcode 15.x+**, iOS 15+ (macOS 12+ chỉ để `swift test`
   Core/Tracking/Rendering trên máy dev/CI).
-- Trạng thái: Core, Vision tracking, renderer 2D + kính/râu và demo
-  placement/still-image đã xong (chưa commit). Camera, UI, 3D và ARKit còn là khung.
+- Trạng thái: Core, Vision tracking, renderer 2D + kính/râu, camera/preview,
+  session chụp/quay, nhiều mặt, JSON/DocC và demo đã xong (chưa commit).
+  3D và ARKit còn là khung.
 - Không có dependency bên ngoài.
 
 ## Cài đặt
@@ -31,9 +32,9 @@ Trước `1.0.0` chưa có tag; Example app dùng local package
 | `FaceFilterTracking` | Đã có | Vision landmark mapper, detection scheduler, provider |
 | `FaceFilterRendering` | Đã có | Core Image renderer, sprite compositor, buffer pool, asset cache |
 | `FaceFilterBuiltIns` | Đã có | kính, râu 2D, `registerBuiltIns()` |
-| `FaceFilterCamera` | Phase 4 | `AVCaptureSession`, quay, chụp |
-| `FaceFilterUI` | Phase 4 | preview UIKit/SwiftUI |
-| `FaceFilterKit` | Đang dựng | umbrella export Core/Tracking/Rendering/BuiltIns; facade `FaceFilterSession` sau |
+| `FaceFilterCamera` | Đã có | `AVCaptureSession`, photo, movie recorder |
+| `FaceFilterUI` | Đã có | preview UIKit/SwiftUI, debug overlay |
+| `FaceFilterKit` | Đã có | umbrella export toàn bộ; `FaceFilterSession`, `FaceFilterCameraView` |
 | `FaceFilterARKit` | Phase 8 | ARKit frame source + provider |
 | `FaceFilterRealityKit` | Phase 7 | renderer 3D, iOS 18+ |
 
@@ -69,6 +70,26 @@ let pipeline = FaceFilterPipeline(registry: registry,
 `GlassesFilter` và `MustacheFilter` là `StickerFilter` với preset `.eyes` /
 `.upperLip`, ảnh nằm trong `Bundle.module`. Renderer cũng vẽ `.custom` nếu
 content là `CoreImageLayerContent`.
+
+### Camera, chụp ảnh và quay video
+
+```swift
+let session = try FaceFilterSession()
+let preview = session.makePreviewView()
+session.registry.setActive([.glasses, .mustache])
+
+await session.start()                              // cần quyền camera
+try await session.capturePhoto()                   // CGImage từ frame đã vẽ
+
+let url = FileManager.default.temporaryDirectory
+    .appendingPathComponent("clip.mp4")
+try await session.startRecording(to: url)
+// ...
+let finishedURL = try await session.stopRecording()
+```
+
+`Configuration.recordsAudio = true` cần `NSMicrophoneUsageDescription` trong app
+và quyền micro; mặc định package không thu âm.
 
 
 Filter chỉ **mô tả** layer, renderer vẽ. Cùng một filter chạy được với renderer
@@ -128,8 +149,8 @@ Sticker khai báo bằng JSON, không cần viết code render:
 ```
 
 ```swift
-let config = try JSONDecoder().decode(StickerFilter.Configuration.self, from: data)
-try registry.register(StickerFilter(configuration: config))
+let filter = try StickerFilter(json: data)   // lỗi decode có path rõ ràng
+try registry.register(filter)
 registry.activate("bunny-ears")
 ```
 
@@ -141,7 +162,23 @@ swift test --enable-code-coverage
 xcodebuild build -scheme FaceFilterKit -destination 'generic/platform=iOS Simulator'
 ```
 
-CI GitHub Actions chạy `swift test` và build iOS Simulator với Xcode 15.4.
+CI GitHub Actions chạy `swift test`, build iOS Simulator và test Camera/Session
+bằng mock. Hiện có **162 test macOS** và **14 test iOS-only**.
+
+Nhiều mặt:
+
+```swift
+session.setMaximumFaces(3)   // Vision detect tối đa 3 mặt
+```
+
+Detection cadence tự giảm/tăng theo thời gian Vision và thermal state; đọc
+`pipelineMetrics` hoặc dùng signpost trong Instruments. Đã đo trên iPhone 11
+(iOS 26.6.2, Debug, 720p@30): 30–33 fps với 1 mặt, 30–32 fps với 2 mặt; xem bảng
+chi tiết trong README của demo. Chưa có số đo 60 fps.
+
+> Camera/Session test (`FaceFilterCameraTests`, `FaceFilterKitTests`) là iOS-only
+> và dùng mock source; chạy trên simulator bằng `xcodebuild test`. Camera thật
+> cần máy thật vì simulator không có camera.
 
 > Vision face landmarks **không chạy trên iOS Simulator** (Apple không hỗ trợ
 > inference trên simulator); test Vision chạy trên macOS. Trên máy thật,
@@ -149,6 +186,8 @@ CI GitHub Actions chạy `swift test` và build iOS Simulator với Xcode 15.4.
 
 ## Tài liệu
 
+- DocC trong `Sources/FaceFilterKit/FaceFilterKit.docc/`: Getting Started,
+  Coordinate Spaces, Custom Filters, Sticker Placement, Permissions, Performance.
 - Plan kiến trúc và các phase: [`docs/FaceFilterKit_Plan_2026-12-04.md`](docs/FaceFilterKit_Plan_2026-12-04.md)
 - Lịch sử thay đổi: [`CHANGELOG.md`](CHANGELOG.md)
 
