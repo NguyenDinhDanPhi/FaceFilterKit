@@ -36,7 +36,8 @@ public struct FaceFilterError: Error, Sendable, Equatable, LocalizedError, Custo
         // Tracking
         public static let trackingFailed = Code(rawValue: "trackingFailed")
 
-        // Ghi ảnh / video
+        // Render / ghi ảnh / video
+        public static let renderFailed = Code(rawValue: "renderFailed")
         public static let recordingFailed = Code(rawValue: "recordingFailed")
         public static let photoCaptureFailed = Code(rawValue: "photoCaptureFailed")
     }

@@ -5,9 +5,9 @@ Swift package cho filter AR gắn lên khuôn mặt: tracking (Vision/ARKit), fi
 chụp và video đều có filter.
 
 - Yêu cầu: **Swift 5.9+ / Xcode 15.x+**, iOS 15+ (macOS 12+ chỉ để `swift test`
-  Core/Tracking trên máy dev/CI).
-- Trạng thái: Core, Vision tracking và demo placement/still-image đã xong
-  (chưa commit). Camera, renderer, UI và các module 3D/ARKit còn là khung.
+  Core/Tracking/Rendering trên máy dev/CI).
+- Trạng thái: Core, Vision tracking, renderer 2D + kính/râu và demo
+  placement/still-image đã xong (chưa commit). Camera, UI, 3D và ARKit còn là khung.
 - Không có dependency bên ngoài.
 
 ## Cài đặt
@@ -29,11 +29,11 @@ Trước `1.0.0` chưa có tag; Example app dùng local package
 | `FaceFilterCore` | Đã có | model, tọa độ, One Euro, registry, pipeline, protocol |
 | `FaceFilterTesting` | Đã có | mock provider/frame source/renderer, fixture |
 | `FaceFilterTracking` | Đã có | Vision landmark mapper, detection scheduler, provider |
-| `FaceFilterRendering` | Phase 3 | renderer 2D Core Image |
-| `FaceFilterBuiltIns` | Phase 3 | kính, râu 2D |
+| `FaceFilterRendering` | Đã có | Core Image renderer, sprite compositor, buffer pool, asset cache |
+| `FaceFilterBuiltIns` | Đã có | kính, râu 2D, `registerBuiltIns()` |
 | `FaceFilterCamera` | Phase 4 | `AVCaptureSession`, quay, chụp |
 | `FaceFilterUI` | Phase 4 | preview UIKit/SwiftUI |
-| `FaceFilterKit` | Đang dựng | umbrella export Core + Tracking; facade `FaceFilterSession` ở phase 4 |
+| `FaceFilterKit` | Đang dựng | umbrella export Core/Tracking/Rendering/BuiltIns; facade `FaceFilterSession` sau |
 | `FaceFilterARKit` | Phase 8 | ARKit frame source + provider |
 | `FaceFilterRealityKit` | Phase 7 | renderer 3D, iOS 18+ |
 
@@ -52,6 +52,23 @@ let pipeline = FaceFilterPipeline(registry: registry,
 // Ảnh tĩnh: detect trực tiếp, không cần camera.
 let faces = try await provider.detect(in: cgImage)
 ```
+
+### Renderer 2D và filter built-in
+
+```swift
+let renderer = CoreImageFilterRenderer()
+let registry = FilterRegistry()
+try registry.registerBuiltIns()
+registry.setActive([.glasses, .mustache])
+
+let pipeline = FaceFilterPipeline(registry: registry,
+                                  trackingProvider: VisionFaceTrackingProvider(),
+                                  renderer: renderer)
+```
+
+`GlassesFilter` và `MustacheFilter` là `StickerFilter` với preset `.eyes` /
+`.upperLip`, ảnh nằm trong `Bundle.module`. Renderer cũng vẽ `.custom` nếu
+content là `CoreImageLayerContent`.
 
 
 Filter chỉ **mô tả** layer, renderer vẽ. Cùng một filter chạy được với renderer
@@ -83,13 +100,14 @@ let registry = FilterRegistry()
 try registry.register(HatFilter())
 registry.activate("com.example.hat")
 
+let renderer = CoreImageFilterRenderer()
 let pipeline = FaceFilterPipeline(registry: registry,
                                   trackingProvider: VisionFaceTrackingProvider(),
-                                  renderer: renderer)           // Core Image renderer
+                                  renderer: renderer)
 let filteredFrame = pipeline.process(frame)   // gọi trên queue video
 ```
 
-Khi chưa có Vision/renderer thật, dùng mock để test pipeline và toán đặt filter:
+Dùng mock để test pipeline và toán đặt filter mà không cần camera:
 
 ```swift
 import FaceFilterCore

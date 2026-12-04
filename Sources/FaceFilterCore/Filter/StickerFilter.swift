@@ -128,37 +128,55 @@ public struct StickerFilter: FaceFilter {
     public var assets: [FilterAsset] { [asset] }
 
     public func layers(for face: FaceObservation, in context: FilterContext) -> [FilterLayer] {
-        let points = configuration.placement.anchor.points(on: face)
+        StickerFilter.layers(for: face,
+                             in: context,
+                             asset: asset,
+                             placement: configuration.placement,
+                             aspectRatio: configuration.aspectRatio,
+                             opacity: configuration.opacity,
+                             zIndex: configuration.zIndex)
+    }
+
+    /// Đặt sticker với asset và placement cho trước. Dùng cho filter built-in hoặc
+    /// filter tự có asset riêng mà vẫn muốn toán đặt của `StickerFilter`.
+    public static func layers(for face: FaceObservation,
+                              in context: FilterContext,
+                              asset: FilterAsset,
+                              placement: StickerPlacement,
+                              aspectRatio: CGFloat? = nil,
+                              opacity: Float = 1,
+                              zIndex: Int? = nil) -> [FilterLayer] {
+        let points = placement.anchor.points(on: face)
         guard !points.isEmpty else { return [] }
 
-        let opacity = min(max(configuration.opacity, 0), 1) * min(max(face.presence, 0), 1)
-        guard opacity > 0 else { return [] }
+        let finalOpacity = min(max(opacity, 0), 1) * min(max(face.presence, 0), 1)
+        guard finalOpacity > 0 else { return [] }
 
         var layers: [FilterLayer] = []
         layers.reserveCapacity(points.count)
 
         for (index, anchorPoint) in points.enumerated() {
             let isSecond = index > 0
-            let isMirrored = isSecond && configuration.placement.mirrorsSecond
-            let offset = configuration.placement.offset
+            let isMirrored = isSecond && placement.mirrorsSecond
+            let offset = placement.offset
             let effectiveOffset = isMirrored ? CGVector(dx: -offset.dx, dy: offset.dy) : offset
 
             let transform = FilterPlacement.transform(
                 on: face,
                 anchorPoint: anchorPoint,
-                width: configuration.placement.width,
-                aspectRatio: configuration.aspectRatio ?? 1,
+                width: placement.width,
+                aspectRatio: aspectRatio ?? 1,
                 offset: effectiveOffset,
-                rotation: configuration.placement.rotation,
-                yawPerspective: configuration.placement.yawPerspective,
-                pivot: configuration.placement.pivot,
+                rotation: placement.rotation,
+                yawPerspective: placement.yawPerspective,
+                pivot: placement.pivot,
                 mirrored: isMirrored
             )
 
             layers.append(.sprite(asset,
                                   transform: transform,
-                                  opacity: opacity,
-                                  zIndex: configuration.zIndex ?? 0))
+                                  opacity: finalOpacity,
+                                  zIndex: zIndex ?? 0))
         }
         return layers
     }

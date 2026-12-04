@@ -34,16 +34,26 @@ bắt đầu từ `1.0.0`.
   - `VisionFaceTrackingProvider`: `submit`/`latestResult`, `inputFaceObservations`,
     `detect(in:)`, giới hạn số mặt.
   - Umbrella `FaceFilterKit` export `FaceFilterTracking`.
-- Các module còn lại (`FaceFilterCamera`, `FaceFilterRendering`,
-  `FaceFilterBuiltIns`, `FaceFilterUI`, `FaceFilterARKit`, `FaceFilterRealityKit`)
-  hiện là khung chờ triển khai.
+- `FaceFilterRendering`:
+  - `CoreImageFilterRenderer` ghép sprite/`CoreImageLayerContent` lên frame.
+  - `SpriteCompositor` đặt ảnh theo `FilterTransform` (scale, rotate, mirror,
+    opacity, z-order) trong hệ toạ độ Core Image.
+  - `PixelBufferPool` giới hạn buffer output; `AssetImageCache` giải mã/cache asset.
+- `FaceFilterBuiltIns`: `GlassesFilter`, `MustacheFilter`, `registerBuiltIns()`,
+  ảnh PNG có alpha cho kính/râu.
+- Umbrella `FaceFilterKit` export thêm `FaceFilterRendering` và
+  `FaceFilterBuiltIns`.
+- Các module còn lại (`FaceFilterCamera`, `FaceFilterUI`, `FaceFilterARKit`,
+  `FaceFilterRealityKit`) hiện là khung chờ triển khai.
 
 ### Tests
 
-- 127 unit test chạy bằng `swift test` trên macOS: Core (model, tọa độ, One Euro,
-  presence, track matcher, sticker/JSON, registry, pipeline) và Vision (mapper,
-  scheduler, detect ảnh thật, roll/yaw, ảnh không mặt).
-- Độ phủ `FaceFilterCore`: 93.6% dòng, 88.7% vùng.
+- 148 unit test chạy bằng `swift test` trên macOS: Core (model, tọa độ, One Euro,
+  presence, track matcher, sticker/JSON, registry, pipeline), Vision (mapper,
+  scheduler, detect ảnh thật, roll/yaw, ảnh không mặt) và Rendering/BuiltIns
+  (buffer pool, asset cache, sprite scale/rotate/mirror/opacity/z-order,
+  fallback 3D, kính/râu).
+- Độ phủ `FaceFilterCore`: 93.9% dòng, 89.1% vùng.
 - Fixture ảnh mặt public domain trong `Tests/FaceFilterTrackingTests/Fixtures/`,
   có README ghi nguồn và giấy phép.
 - Build iOS Simulator (deployment target 15.0) pass. Vision face landmarks không
