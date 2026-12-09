@@ -12,8 +12,7 @@ import FaceFilterCore
 /// Ảnh môi trường (IBL) kiểu phòng studio, sinh bằng code.
 ///
 /// Trần sáng, sàn tối, vài softbox tròn quanh phía trên để kim loại và bề mặt
-/// bóng có vệt sáng. Không khớp ánh sáng phòng thật: muốn khớp cần light
-/// estimation của ARKit.
+/// bóng có vệt sáng. Không khớp ánh sáng phòng thật.
 @available(iOS 18, *)
 @MainActor
 enum StudioEnvironment {

@@ -1,6 +1,5 @@
 // swift-tools-version: 5.9
 // FaceFilterKit — face-tracking AR filter pipeline for iOS.
-// See docs/FaceFilterKit_Plan_2026-12-04.md for the architecture.
 
 import PackageDescription
 
@@ -13,7 +12,7 @@ let package = Package(
     name: "FaceFilterKit",
     defaultLocalization: "en",
     // macOS chỉ để `swift test` chạy Core/Tracking/Rendering nhanh trên máy dev và CI.
-    // Các file dùng UIKit/AVCapture/ARKit được bọc trong `#if os(iOS)`.
+    // Các file dùng UIKit/AVCapture được bọc trong `#if os(iOS)`.
     platforms: [.iOS(.v15), .macOS(.v12)],
     products: [
         .library(name: "FaceFilterKit", targets: ["FaceFilterKit"]),
@@ -23,7 +22,6 @@ let package = Package(
         .library(name: "FaceFilterRendering", targets: ["FaceFilterRendering"]),
         .library(name: "FaceFilterBuiltIns", targets: ["FaceFilterBuiltIns"]),
         .library(name: "FaceFilterUI", targets: ["FaceFilterUI"]),
-        .library(name: "FaceFilterARKit", targets: ["FaceFilterARKit"]),
         .library(name: "FaceFilterRealityKit", targets: ["FaceFilterRealityKit"]),
         .library(name: "FaceFilterTesting", targets: ["FaceFilterTesting"]),
     ],
@@ -40,7 +38,6 @@ let package = Package(
                                "FaceFilterRendering", "FaceFilterBuiltIns", "FaceFilterUI",
                                "FaceFilterRealityKit"],
                 swiftSettings: strictConcurrency),
-        .target(name: "FaceFilterARKit", dependencies: ["FaceFilterCore"], swiftSettings: strictConcurrency),
         // Target vẫn theo platform iOS 15 của package; API bên trong gắn @available(iOS 18, *).
         .target(name: "FaceFilterRealityKit", dependencies: ["FaceFilterCore", "FaceFilterRendering", "FaceFilterBuiltIns"],
                 resources: [.process("BuiltIns3D/Resources")], swiftSettings: strictConcurrency),
@@ -55,5 +52,8 @@ let package = Package(
         .testTarget(name: "FaceFilterCameraTests", dependencies: ["FaceFilterCamera", "FaceFilterTesting"]),
         .testTarget(name: "FaceFilterKitTests", dependencies: ["FaceFilterKit", "FaceFilterTesting"]),
         .testTarget(name: "FaceFilterRealityKitTests", dependencies: ["FaceFilterRealityKit", "FaceFilterTesting"]),
+        // Chạy lại video thật qua Vision + khối đầu (chỉ chạy khi có FFK_REPLAY_VIDEO).
+        .testTarget(name: "FaceFilterReplayTests",
+                    dependencies: ["FaceFilterTracking", "FaceFilterRendering", "FaceFilterBuiltIns"]),
     ]
 )

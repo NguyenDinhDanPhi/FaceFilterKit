@@ -12,10 +12,10 @@ public struct FaceTrackingCapabilities: Sendable, Equatable {
 
     public var maximumFaces: Int
     public var supportedCameraPositions: Set<CameraPosition>
-    /// ARKit cung cấp blendshape (biểu cảm).
+    /// Provider có cung cấp biểu cảm (blendshape) không. Vision: không.
     public var providesExpressions: Bool
-    /// Provider cần một frame source cụ thể (ARKit) hay nhận frame từ bất kỳ
-    /// source nào (Vision). `nil` = không ràng buộc.
+    /// Provider cần một frame source cụ thể hay nhận frame từ bất kỳ source nào
+    /// (Vision). `nil` = không ràng buộc.
     public var requiredFrameSource: ObjectIdentifier?
 
     public init(maximumFaces: Int = 1,
@@ -44,7 +44,7 @@ public struct FaceTrackingResult: Sendable, Equatable {
     }
 }
 
-/// Backend nhận diện mặt: Vision, ARKit, MediaPipe…
+/// Backend nhận diện mặt: Vision (mặc định), hoặc adapter của caller (MediaPipe…).
 ///
 /// Pipeline **không chờ** provider: gửi frame rồi đọc kết quả mới nhất.
 public protocol FaceTrackingProvider: AnyObject, Sendable {

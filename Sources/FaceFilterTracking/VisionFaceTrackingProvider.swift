@@ -159,7 +159,9 @@ public final class VisionFaceTrackingProvider: FaceTrackingProvider, @unchecked 
                     let frameSize = CGSize(width: image.width, height: image.height)
                     let faces = VisionLandmarkMapper.observations(from: results,
                                                                   frameSize: frameSize)
-                    continuation.resume(returning: faces)
+                    // Ảnh tĩnh không qua pipeline: khớp khối đầu tại đây để
+                    // filter đặt giống hệt khi chạy camera.
+                    continuation.resume(returning: HeadModelFitter.fitOnce(faces, frameSize: frameSize))
                 } catch {
                     continuation.resume(throwing: FaceFilterError(
                         .trackingFailed,

@@ -42,36 +42,49 @@ public struct FilterContext: Sendable {
                           aspectRatio: CGFloat,
                           offset: CGVector = .zero,
                           rotation: FilterRotation = .followRoll,
-                          yawPerspective: Bool = false) -> FilterTransform? {
+                          yawPerspective: Bool = false,
+                          pivot: UnitPoint2D = .center) -> FilterTransform? {
         FilterPlacement.transform(on: face,
                                   anchor: anchor,
                                   width: width,
                                   aspectRatio: aspectRatio,
                                   offset: offset,
                                   rotation: rotation,
-                                  yawPerspective: yawPerspective)
+                                  yawPerspective: yawPerspective,
+                                  pivot: pivot)
     }
 
     /// Transform 3D cho model gắn vào anchor (dùng với `.model`).
     ///
-    /// Với Vision (không có độ sâu thật): độ sâu ước lượng từ khoảng cách hai mắt
-    /// và giả định góc nhìn ngang 60°. Với ARKit, provider có thể tự tính chính
-    /// xác hơn.
+    /// Mặt có khối đầu (`face.head`) và anchor có điểm 3D: model gắn cứng vào
+    /// khối đầu (vị trí, độ sâu, hướng đều từ khối đầu đã khớp), nên không co
+    /// hay trôi khi quay đầu. Không có khối đầu: độ sâu ước lượng từ khoảng
+    /// cách hai mắt và giả định góc nhìn ngang 60°.
     ///
     /// - scale: đơn vị = khoảng cách hai mắt (model chuẩn hoá: hai mắt cách nhau
     ///   1 đơn vị).
-    /// - offset: x/y theo đơn vị khoảng cách hai mắt, z theo mét.
+    /// - offset: x/y theo đơn vị khoảng cách hai mắt, z theo mét (dương = lùi
+    ///   vào trong đầu, ra xa camera).
     public func placement3D(at anchor: FaceAnchor,
                             on face: FaceObservation,
                             scale: CGFloat = 1,
                             offset: SIMD3<Float> = .zero) -> FilterTransform3D? {
+        if let head = face.head, let local = anchor.local(in: head.model) {
+            let point = local + SIMD3<Float>(offset.x, offset.y, 0)
+            let world = head.world(point) + head.rotation.act(SIMD3<Float>(0, 0, -offset.z))
+            return FilterTransform3D(anchorPoint: head.camera.project(world),
+                                     depth: -world.z,
+                                     orientation: head.rotation,
+                                     scale: HeadModel.metersPerUnit * Float(scale),
+                                     head: head)
+        }
         guard let anchorPoint = anchor.point(on: face) else { return nil }
 
         // Khoảng cách hai con ngươi trung bình của người lớn (mét).
         let interpupillaryDistance: Float = 0.063
         let horizontalFOV = 60.0 * Double.pi / 180.0
         let focalLength = frameSize.width / CGFloat(2 * tan(horizontalFOV / 2))
-        let eyeDistance = max(face.eyeDistance, 1)
+        let eyeDistance = max(face.faceScale, 1)
         let depth = focalLength * CGFloat(interpupillaryDistance) / eyeDistance
 
         let offsetVector = FaceGeometry.faceOffset(dx: CGFloat(offset.x),

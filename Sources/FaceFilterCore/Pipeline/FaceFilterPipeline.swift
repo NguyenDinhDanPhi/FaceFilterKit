@@ -14,7 +14,7 @@ import os
 /// caller (một queue tuần tự); pipeline tự bảo vệ state bằng lock để đọc
 /// `metrics`/`latestFaces()` từ thread khác được.
 ///
-/// Thứ tự mỗi frame: tracking → ghép FaceID → làm mượt → presence → filter →
+/// Thứ tự mỗi frame: tracking → ghép FaceID → khớp khối đầu → làm mượt → presence → filter →
 /// render. Không có filter nào bật thì không gọi tracker và trả nguyên frame.
 public final class FaceFilterPipeline: @unchecked Sendable {
 
@@ -30,6 +30,7 @@ public final class FaceFilterPipeline: @unchecked Sendable {
     private let trackingProvider: any FaceTrackingProvider
     private let rendererState: LockedState<any FaceFilterRenderer>
     private let matcher: FaceTrackMatcher
+    private let headFitter: HeadModelFitter
     private let smoother: LandmarkSmoother
     private let presence: FacePresence
 
@@ -37,14 +38,18 @@ public final class FaceFilterPipeline: @unchecked Sendable {
     private let state = LockedState(State())
     private static let signpostLog = OSLog(subsystem: FaceFilterLog.subsystem, category: "Pipeline")
 
+    /// - headModel: khớp khối đầu 3D để mọi filter giữ đúng kích thước, vị trí
+    ///   và hướng khi quay đầu. `.disabled` giữ hành vi 2D cũ.
     public init(registry: FilterRegistry,
                 trackingProvider: any FaceTrackingProvider,
                 renderer: any FaceFilterRenderer,
-                smoothing: SmoothingConfiguration = .default) {
+                smoothing: SmoothingConfiguration = .default,
+                headModel: HeadModelConfiguration = .default) {
         self.registry = registry
         self.trackingProvider = trackingProvider
         self.rendererState = LockedState(renderer)
         self.matcher = FaceTrackMatcher()
+        self.headFitter = HeadModelFitter(configuration: headModel)
         self.smoother = LandmarkSmoother(configuration: smoothing)
         self.presence = FacePresence(configuration: smoothing)
     }
@@ -66,6 +71,7 @@ public final class FaceFilterPipeline: @unchecked Sendable {
             return needsReset
         }) {
             matcher.reset()
+            headFitter.reset()
             smoother.reset()
             presence.reset()
         }
@@ -110,7 +116,8 @@ public final class FaceFilterPipeline: @unchecked Sendable {
         os_signpost(.begin, log: Self.signpostLog, name: "Smoothing", signpostID: smoothingSignpost)
         let smoothingStart = Self.now()
         let tracked = matcher.assignIDs(to: result.faces, at: frameTime)
-        let smoothed = smoother.smooth(tracked, at: frameTime)
+        let fitted = headFitter.fit(tracked, frameSize: result.frameSize, at: frameTime)
+        let smoothed = smoother.smooth(fitted, at: frameTime)
         let visible = presence.update(faces: smoothed, at: frameTime)
         let smoothingTime = Self.now() - smoothingStart
         os_signpost(.end, log: Self.signpostLog, name: "Smoothing", signpostID: smoothingSignpost)

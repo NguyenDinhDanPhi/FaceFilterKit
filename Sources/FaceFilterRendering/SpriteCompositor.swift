@@ -57,6 +57,21 @@ package enum SpriteCompositor {
         let normalized = image.transformed(
             by: CGAffineTransform(translationX: -extent.minX, y: -extent.minY)
         )
+
+        // Perspective: 4 góc ảnh đã chiếu sẵn trong frame pixel space.
+        if let corners = transform.corners, corners.count == 4,
+           corners.allSatisfy({ $0.x.isFinite && $0.y.isFinite }) {
+            func flipped(_ point: CGPoint) -> CIVector {
+                CIVector(x: point.x, y: canvasHeight - point.y)
+            }
+            return normalized.applyingFilter("CIPerspectiveTransform", parameters: [
+                "inputTopLeft": flipped(corners[0]),
+                "inputTopRight": flipped(corners[1]),
+                "inputBottomRight": flipped(corners[2]),
+                "inputBottomLeft": flipped(corners[3]),
+            ])
+        }
+
         let width = extent.width
         let height = extent.height
         let targetWidth = max(transform.size.width * max(transform.horizontalScale, 0.001), 0.001)

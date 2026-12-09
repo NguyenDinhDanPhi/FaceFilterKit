@@ -1,13 +1,15 @@
 # FaceFilterKit
 
-Swift package cho filter AR gắn lên khuôn mặt: tracking (Vision/ARKit), filter 2D
-(Core Image) và 3D (RealityKit, iOS 18+), vẽ **vào chính frame** để preview, ảnh
-chụp và video đều có filter.
+Swift package cho filter AR gắn lên khuôn mặt: tracking bằng Vision, filter 2D
+(Core Image) và 3D (RealityKit, iOS 18+), vẽ **vào chính frame**. Package chỉ lo
+filter; chụp ảnh, quay video, livestream là việc của caller: đưa frame của mình
+vào `FaceFilterPipeline`, hoặc dùng `FaceFilterSession` và nhận frame đã vẽ qua
+`addSink`.
 
 - Yêu cầu: **Swift 5.9+ / Xcode 15.x+**, iOS 15+ (macOS 12+ chỉ để `swift test`
   Core/Tracking/Rendering trên máy dev/CI).
 - Trạng thái: Core, Vision tracking, renderer 2D/3D, camera/preview, session
-  chụp/quay, nhiều mặt, JSON/DocC và demo đã xong (chưa commit). ARKit còn là khung.
+  chụp/quay, nhiều mặt, JSON/DocC và demo đã xong. Không hỗ trợ ARKit.
 - Không có dependency bên ngoài.
 
 ## Cài đặt
@@ -34,7 +36,6 @@ Trước `1.0.0` chưa có tag; Example app dùng local package
 | `FaceFilterCamera` | Đã có | `AVCaptureSession`, photo, movie recorder |
 | `FaceFilterUI` | Đã có | preview UIKit/SwiftUI, debug overlay |
 | `FaceFilterKit` | Đã có | umbrella export toàn bộ; `FaceFilterSession`, `FaceFilterCameraView` |
-| `FaceFilterARKit` | Phase 8 | ARKit frame source + provider |
 | `FaceFilterRealityKit` | Đã có (iOS 18+) | renderer 3D, kính/râu 3D, fallback 2D |
 
 ## Dùng nhanh (Core)
@@ -170,6 +171,29 @@ await session.start()
 `FaceFilterRenderers.preferred3D()` tự chọn RealityKit trên iOS 18, Core Image
 trên máy cũ. Layer `.model3D` có `fallback` 2D; renderer 2D vẽ fallback.
 
+### Khối đầu 3D (bám mặt khi quay nghiêng)
+
+Mỗi frame, pipeline khớp một khối đầu 3D vào landmark Vision (PnP). Nhờ đó mọi
+filter, 2D lẫn 3D, giữ đúng kích thước, vị trí và hướng khi quay đầu tới khoảng
+60–70°. Tính năng này bật sẵn và không cần sửa filter:
+
+- `face.head` chứa pose của đầu; `face.faceScale` là số pixel cho 1 IPD, không co
+  khi quay đầu.
+- Anchor mới: `.headTop`, `.headCenter`, `.leftEar`, `.rightEar`, và
+  `FaceAnchor.head(id:_:)` để tự đặt điểm 3D trên đầu.
+- Muốn tắt: `FaceFilterSessionConfiguration(headModel: .disabled)`.
+
+Khuôn mặt chuẩn là số đo nhân trắc trung bình, gõ tay, không lấy từ model bên
+ngoài. Chi tiết xem DocC "Khối đầu 3D".
+
+Chạy lại một video thật để so trước/sau:
+
+```bash
+FFK_REPLAY_VIDEO=/path/clip.mov swift test --filter HeadFitReplayTests
+```
+
+Kết quả gồm ảnh ghép và file CSV, nằm trong `.artifacts/headfit/`.
+
 ## Test
 
 ```bash
@@ -203,9 +227,8 @@ chi tiết trong README của demo. Chưa có số đo 60 fps.
 ## Tài liệu
 
 - DocC trong `Sources/FaceFilterKit/FaceFilterKit.docc/`: Getting Started,
-  Coordinate Spaces, Custom Filters, Sticker Placement, ThreeD, Permissions,
+  Coordinate Spaces, Head Model, Custom Filters, Sticker Placement, ThreeD, Permissions,
   Performance.
-- Plan kiến trúc và các phase: [`docs/FaceFilterKit_Plan_2026-12-04.md`](docs/FaceFilterKit_Plan_2026-12-04.md)
 - Lịch sử thay đổi: [`CHANGELOG.md`](CHANGELOG.md)
 
 ## Giấy phép

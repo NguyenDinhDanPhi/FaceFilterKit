@@ -5,6 +5,7 @@
 
 import CoreGraphics
 import Foundation
+import simd
 
 /// Filter chỉ là ảnh 2D gắn vào mặt, khai báo bằng config (Codable). Không cần
 /// viết code render.
@@ -230,6 +231,9 @@ public struct StickerFilter: FaceFilter {
                               aspectRatio: CGFloat? = nil,
                               opacity: Float = 1,
                               zIndex: Int? = nil) -> [FilterLayer] {
+        let headLocals: [SIMD3<Float>]? = face.head.flatMap { head in
+            placement.anchor.locals(in: head.model).flatMap { $0.isEmpty ? nil : $0 }
+        }
         let points = placement.anchor.points(on: face)
         guard !points.isEmpty else { return [] }
 
@@ -244,6 +248,24 @@ public struct StickerFilter: FaceFilter {
             let isMirrored = isSecond && placement.mirrorsSecond
             let offset = placement.offset
             let effectiveOffset = isMirrored ? CGVector(dx: -offset.dx, dy: offset.dy) : offset
+
+            if let head = face.head, let locals = headLocals, index < locals.count {
+                let transform = FilterPlacement.transform(on: face,
+                                                          head: head,
+                                                          local: locals[index],
+                                                          width: placement.width,
+                                                          aspectRatio: aspectRatio ?? 1,
+                                                          offset: effectiveOffset,
+                                                          rotation: placement.rotation,
+                                                          yawPerspective: placement.yawPerspective,
+                                                          pivot: placement.pivot,
+                                                          mirrored: isMirrored)
+                layers.append(.sprite(asset,
+                                      transform: transform,
+                                      opacity: finalOpacity,
+                                      zIndex: zIndex ?? 0))
+                continue
+            }
 
             let transform = FilterPlacement.transform(
                 on: face,

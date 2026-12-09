@@ -5,6 +5,7 @@
 
 import CoreGraphics
 import Foundation
+import simd
 
 /// Điểm neo của sticker. Có thể là một điểm, hoặc cặp điểm đối xứng (má).
 public struct StickerAnchor: Sendable, Hashable, Codable {
@@ -12,15 +13,46 @@ public struct StickerAnchor: Sendable, Hashable, Codable {
     public let id: String
 
     private let resolver: @Sendable (FaceObservation) -> [CGPoint]
+    private let headResolver: (@Sendable (HeadModel) -> [SIMD3<Float>])?
 
     public init(id: String, resolve: @escaping @Sendable (FaceObservation) -> [CGPoint]) {
         self.id = id
         self.resolver = resolve
+        self.headResolver = nil
+    }
+
+    /// Anchor có điểm 3D trên khối đầu (IPD) và cách tính 2D khi không có
+    /// khối đầu. Hai mảng phải cùng số điểm, cùng thứ tự.
+    public init(id: String,
+                head locals: @escaping @Sendable (HeadModel) -> [SIMD3<Float>],
+                resolve: @escaping @Sendable (FaceObservation) -> [CGPoint]) {
+        self.id = id
+        self.resolver = resolve
+        self.headResolver = locals
+    }
+
+    /// Anchor từ một `FaceAnchor` (giữ cả điểm 3D nếu có).
+    public init(_ anchor: FaceAnchor) {
+        self.id = anchor.id
+        self.resolver = { face in [anchor.point(on: face)].compactMap { $0 } }
+        if anchor.local(in: .standard) != nil {
+            self.headResolver = { model in [anchor.local(in: model)].compactMap { $0 } }
+        } else {
+            self.headResolver = nil
+        }
     }
 
     /// Các điểm cần vẽ (thường 1, riêng `.cheeks` là 2).
     public func points(on face: FaceObservation) -> [CGPoint] {
-        resolver(face)
+        if let head = face.head, let locals = headResolver?(head.model), !locals.isEmpty {
+            return locals.map { head.project($0) }
+        }
+        return resolver(face)
+    }
+
+    /// Điểm 3D trên khối đầu (IPD). `nil` với anchor chỉ có 2D.
+    public func locals(in model: HeadModel) -> [SIMD3<Float>]? {
+        headResolver?(model)
     }
 
     /// Điểm đầu tiên (tiện cho anchor một điểm).
@@ -30,44 +62,33 @@ public struct StickerAnchor: Sendable, Hashable, Codable {
 
     // MARK: - Anchor dựng sẵn
 
-    public static let eyesCenter = StickerAnchor(id: "eyesCenter") { face in
-        [FaceAnchor.eyesCenter.point(on: face)].compactMap { $0 }
-    }
-
-    public static let forehead = StickerAnchor(id: "forehead") { face in
-        [FaceAnchor.forehead.point(on: face)].compactMap { $0 }
-    }
-
-    public static let noseTip = StickerAnchor(id: "noseTip") { face in
-        [FaceAnchor.noseTip.point(on: face)].compactMap { $0 }
-    }
-
-    public static let upperLip = StickerAnchor(id: "upperLip") { face in
-        [FaceAnchor.upperLip.point(on: face)].compactMap { $0 }
-    }
-
-    public static let mouthCenter = StickerAnchor(id: "mouthCenter") { face in
-        [FaceAnchor.mouthCenter.point(on: face)].compactMap { $0 }
-    }
-
-    public static let chin = StickerAnchor(id: "chin") { face in
-        [FaceAnchor.chin.point(on: face)].compactMap { $0 }
-    }
+    public static let eyesCenter = StickerAnchor(FaceAnchor.eyesCenter)
+    public static let forehead = StickerAnchor(FaceAnchor.forehead)
+    public static let noseTip = StickerAnchor(FaceAnchor.noseTip)
+    public static let upperLip = StickerAnchor(FaceAnchor.upperLip)
+    public static let mouthCenter = StickerAnchor(FaceAnchor.mouthCenter)
+    public static let chin = StickerAnchor(FaceAnchor.chin)
+    /// Đỉnh đầu: mũ, tai thỏ, vương miện.
+    public static let headTop = StickerAnchor(FaceAnchor.headTop)
+    /// Tai bên trái ảnh.
+    public static let leftEar = StickerAnchor(FaceAnchor.leftEar)
+    /// Tai bên phải ảnh.
+    public static let rightEar = StickerAnchor(FaceAnchor.rightEar)
 
     /// Một điểm: má trái (theo hướng ảnh).
-    public static let leftCheek = StickerAnchor(id: "leftCheek") { face in
-        Array(cheekPoints(on: face).prefix(1))
-    }
+    public static let leftCheek = StickerAnchor(id: "leftCheek",
+                                                head: { [$0.position(.leftCheek)] },
+                                                resolve: { Array(cheekPoints(on: $0).prefix(1)) })
 
     /// Một điểm: má phải (theo hướng ảnh).
-    public static let rightCheek = StickerAnchor(id: "rightCheek") { face in
-        Array(cheekPoints(on: face).suffix(1))
-    }
+    public static let rightCheek = StickerAnchor(id: "rightCheek",
+                                                 head: { [$0.position(.rightCheek)] },
+                                                 resolve: { Array(cheekPoints(on: $0).suffix(1)) })
 
     /// Cặp điểm đối xứng: má trái + má phải.
-    public static let cheeks = StickerAnchor(id: "cheeks") { face in
-        cheekPoints(on: face)
-    }
+    public static let cheeks = StickerAnchor(id: "cheeks",
+                                             head: { [$0.position(.leftCheek), $0.position(.rightCheek)] },
+                                             resolve: { cheekPoints(on: $0) })
 
     /// Anchor tại một landmark có tên.
     public static func landmark(_ landmark: FaceLandmark) -> StickerAnchor {
@@ -85,7 +106,7 @@ public struct StickerAnchor: Sendable, Hashable, Codable {
     // MARK: - Má
 
     private static func cheekPoints(on face: FaceObservation) -> [CGPoint] {
-        let eyeDistance = face.eyeDistance
+        let eyeDistance = face.faceScale
         let roll = face.pose.roll
         let center = face.eyeMidpoint
 
@@ -120,6 +141,9 @@ public struct StickerAnchor: Sendable, Hashable, Codable {
         ("upperLip", .upperLip),
         ("mouthCenter", .mouthCenter),
         ("chin", .chin),
+        ("headTop", .headTop),
+        ("leftEar", .leftEar),
+        ("rightEar", .rightEar),
         ("leftCheek", .leftCheek),
         ("rightCheek", .rightCheek),
         ("cheeks", .cheeks),
@@ -210,28 +234,36 @@ public struct StickerPlacement: Sendable, Equatable, Codable {
 
     // MARK: - Preset
 
-    public static let aboveHead = StickerPlacement(anchor: .forehead,
+    /// Trên đỉnh đầu: đáy ảnh đặt ở đỉnh đầu, lùi về sau trán đúng như đầu thật.
+    public static let aboveHead = StickerPlacement(anchor: .headTop,
                                                    width: .eyeDistance(3.0),
-                                                   offset: CGVector(dx: 0, dy: 1.0),
                                                    pivot: .bottom)
 
+    // Preset dán lên mặt (kính, ria, mũi, má, cằm) nằm trên mặt phẳng của đầu:
+    // quay nghiêng thì co theo phối cảnh. Mũ (`aboveHead`) vẫn quay
+    // thẳng về camera vì ảnh mũ vẽ từ chính diện.
     public static let eyes = StickerPlacement(anchor: .eyesCenter,
-                                              width: .eyeDistance(2.2))
+                                              width: .eyeDistance(2.2),
+                                              yawPerspective: true)
 
     public static let upperLip = StickerPlacement(anchor: .upperLip,
                                                   width: .eyeDistance(1.4),
-                                                  pivot: .top)
+                                                  pivot: .top,
+                                                  yawPerspective: true)
 
     public static let nose = StickerPlacement(anchor: .noseTip,
-                                              width: .eyeDistance(0.6))
+                                              width: .eyeDistance(0.6),
+                                              yawPerspective: true)
 
     public static let cheeks = StickerPlacement(anchor: .cheeks,
                                                 width: .eyeDistance(0.8),
+                                                yawPerspective: true,
                                                 mirrorsSecond: true)
 
     public static let chin = StickerPlacement(anchor: .chin,
                                               width: .eyeDistance(1.5),
-                                              pivot: .top)
+                                              pivot: .top,
+                                              yawPerspective: true)
 
     /// Toàn bộ preset, dùng cho decode JSON và UI.
     public static let allPresets: [StickerPlacement] = [

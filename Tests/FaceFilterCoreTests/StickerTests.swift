@@ -11,9 +11,9 @@ import FaceFilterTesting
 final class StickerPlacementTests: XCTestCase {
 
     func testPresetsMatchSpecification() {
-        XCTAssertEqual(StickerPlacement.aboveHead.anchor, .forehead)
+        XCTAssertEqual(StickerPlacement.aboveHead.anchor, .headTop)
         XCTAssertEqual(StickerPlacement.aboveHead.width, .eyeDistance(3.0))
-        XCTAssertEqual(StickerPlacement.aboveHead.offset, CGVector(dx: 0, dy: 1.0))
+        XCTAssertEqual(StickerPlacement.aboveHead.offset, .zero)
         XCTAssertEqual(StickerPlacement.aboveHead.pivot, .bottom)
 
         XCTAssertEqual(StickerPlacement.eyes.anchor, .eyesCenter)
@@ -36,7 +36,7 @@ final class StickerPlacementTests: XCTestCase {
         XCTAssertEqual(adjusted.width, .eyeDistance(3.5))
         XCTAssertEqual(adjusted.offset, CGVector(dx: 0, dy: 1.3))
         XCTAssertEqual(adjusted.pivot, .bottom)
-        XCTAssertEqual(adjusted.anchor, .forehead)
+        XCTAssertEqual(adjusted.anchor, .headTop)
 
         let pivoted = adjusted.pivot(.center).rotation(.none).yawPerspective(true).mirrorsSecond(false)
         XCTAssertEqual(pivoted.pivot, .center)
@@ -58,7 +58,7 @@ final class StickerPlacementTests: XCTestCase {
         { "preset": "aboveHead", "width": 3.5, "offset": { "dy": 1.3 } }
         """
         let placement = try JSONDecoder().decode(StickerPlacement.self, from: Data(json.utf8))
-        XCTAssertEqual(placement.anchor, .forehead)
+        XCTAssertEqual(placement.anchor, .headTop)
         XCTAssertEqual(placement.width, .eyeDistance(3.5))
         XCTAssertEqual(placement.offset, CGVector(dx: 0, dy: 1.3))
         XCTAssertEqual(placement.pivot, .bottom)

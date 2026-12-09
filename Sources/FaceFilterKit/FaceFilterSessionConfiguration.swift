@@ -24,6 +24,8 @@ public extension FaceFilterSession {
         public var registersBuiltInFilters: Bool
         /// `false`: `start()` không tự xin quyền, caller tự xin bằng `CameraAuthorization`.
         public var requestsPermissionOnStart: Bool
+        /// Khớp khối đầu 3D cho mọi filter. `.disabled` giữ hành vi 2D cũ.
+        public var headModel: HeadModelConfiguration
 
         public init(cameraPosition: CameraPosition = .front,
                     frameRate: Int = 30,
@@ -33,7 +35,8 @@ public extension FaceFilterSession {
                     outputMirroring: OutputMirroring = .unmirrored,
                     recordsAudio: Bool = false,
                     registersBuiltInFilters: Bool = true,
-                    requestsPermissionOnStart: Bool = false) {
+                    requestsPermissionOnStart: Bool = false,
+                    headModel: HeadModelConfiguration = .default) {
             self.cameraPosition = cameraPosition
             self.frameRate = min(max(frameRate, 1), 60)
             self.resolution = resolution
@@ -43,6 +46,7 @@ public extension FaceFilterSession {
             self.recordsAudio = recordsAudio
             self.registersBuiltInFilters = registersBuiltInFilters
             self.requestsPermissionOnStart = requestsPermissionOnStart
+            self.headModel = headModel
         }
 
         /// Kích thước frame sau khi xoay camera (portrait): 1280×720 → 720×1280.

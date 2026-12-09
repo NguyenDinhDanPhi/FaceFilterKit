@@ -5,6 +5,7 @@
 
 import CoreGraphics
 import Foundation
+import simd
 
 /// Làm mượt landmark và góc của từng khuôn mặt bằng One Euro.
 ///
@@ -37,7 +38,58 @@ public final class LandmarkSmoother: @unchecked Sendable {
         }
     }
 
+    /// Làm mượt khối đầu trong đơn vị pixel để tham số One Euro dùng chung
+    /// với landmark: gốc khối đầu chiếu lên ảnh (x, y), thước đo (pixel/IPD)
+    /// và quaternion nhân `rotationScale`.
+    private struct HeadFilter {
+        var x: OneEuroFilter
+        var y: OneEuroFilter
+        var scale: OneEuroFilter
+        var rotation: [OneEuroFilter]
+        var lastRotation: simd_quatf
+
+        static let rotationScale: Double = 200
+
+        init(_ template: OneEuroFilter, rotation: simd_quatf) {
+            self.x = template
+            self.y = template
+            self.scale = template
+            self.rotation = Array(repeating: template, count: 4)
+            self.lastRotation = rotation
+        }
+
+        mutating func apply(_ head: HeadPose, at time: TimeInterval) -> HeadPose {
+            var raw = head.rotation
+            if simd_dot(raw.vector, lastRotation.vector) < 0 {
+                raw = simd_quatf(vector: -raw.vector)
+            }
+            lastRotation = raw
+
+            var components = SIMD4<Float>()
+            for index in 0..<4 {
+                let value = Double(raw.vector[index]) * HeadFilter.rotationScale
+                components[index] = Float(rotation[index].filter(value, at: time) / HeadFilter.rotationScale)
+            }
+            let filteredRotation = simd_length(components) > 1e-6
+                ? simd_normalize(simd_quatf(vector: components))
+                : raw
+
+            let origin = head.project(SIMD3<Float>.zero)
+            let filteredOrigin = CGPoint(x: x.filter(Double(origin.x), at: time),
+                                         y: y.filter(Double(origin.y), at: time))
+            let filteredScale = max(scale.filter(Double(head.pixelsPerUnit()), at: time), 1)
+            let depth = head.camera.focalLength * HeadModel.metersPerUnit / Float(filteredScale)
+
+            return HeadPose(rotation: filteredRotation,
+                            translation: head.camera.unproject(filteredOrigin, depth: depth),
+                            camera: head.camera,
+                            model: head.model,
+                            fitError: head.fitError)
+        }
+    }
+
     private struct FaceState {
+        var head: HeadFilter?
         var points: [FaceLandmark: PointFilter] = [:]
         var regions: [FaceLandmark: RegionFilter] = [:]
         var roll: OneEuroFilter
@@ -153,11 +205,23 @@ public final class LandmarkSmoother: @unchecked Sendable {
         faceState.lastYaw = unwrappedYaw
         faceState.lastPitch = unwrappedPitch
         faceState.lastSeen = time
-        state.faces[face.id] = faceState
 
-        let pose = FacePose(roll: AngleMath.normalize(filteredRoll),
+        var pose = FacePose(roll: AngleMath.normalize(filteredRoll),
                             yaw: AngleMath.normalize(filteredYaw),
                             pitch: AngleMath.normalize(filteredPitch))
+
+        // Có khối đầu: làm mượt khối đầu, góc lấy từ khối đầu (một nguồn duy nhất).
+        var head: HeadPose?
+        if let rawHead = face.head {
+            var filter = faceState.head ?? HeadFilter(template, rotation: rawHead.rotation)
+            let smoothedHead = filter.apply(rawHead, at: time)
+            faceState.head = filter
+            head = smoothedHead
+            pose = smoothedHead.eulerAngles
+        } else {
+            faceState.head = nil
+        }
+        state.faces[face.id] = faceState
 
         return FaceObservation(id: face.id,
                                boundingBox: face.boundingBox,
@@ -165,6 +229,7 @@ public final class LandmarkSmoother: @unchecked Sendable {
                                pose: pose,
                                confidence: face.confidence,
                                presence: face.presence,
-                               trackedDuration: face.trackedDuration)
+                               trackedDuration: face.trackedDuration,
+                               head: head)
     }
 }

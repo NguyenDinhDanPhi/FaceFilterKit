@@ -12,10 +12,12 @@ Toàn bộ landmark, anchor và `FilterLayer` dùng **pixel của frame**, gốc
 - `dx > 0`: sang phải ảnh.
 - `dy > 0`: lên trên đầu.
 
-Package tự đổi sang pixel và xoay theo roll:
+Khi mặt có khối đầu (`face.head`), offset được cộng trên mặt phẳng của đầu (đơn
+vị IPD) rồi chiếu xuống ảnh, nên tự co theo yaw và xoay theo đầu. Xem
+<doc:HeadModel>. Khi không có khối đầu, package đổi sang pixel và xoay theo roll:
 
 ```text
-p = anchor + R(roll) × (dx, -dy) × eyeDistance
+p = anchor + R(roll) × (dx, -dy) × faceScale
 ```
 
 ## View space
@@ -40,4 +42,11 @@ Core Image (gốc dưới-trái) và đảo dấu rotation để roll dương v�
 ## Vision
 
 Vision trả tọa độ chuẩn hoá gốc dưới-trái. `VisionLandmarkMapper` lật `y` sang
-frame pixel space và tính roll từ đường nối hai mắt.
+frame pixel space và tính roll từ đường nối hai mắt. Sau đó `HeadModelFitter`
+ghi đè roll/yaw/pitch bằng góc của khối đầu đã khớp.
+
+## Không gian đầu
+
+`HeadModel` dùng đơn vị IPD (63 mm), gốc ở giữa hai con ngươi, `x` sang phải
+ảnh, `y` lên, `z` hướng về camera. `FaceCamera` là camera pinhole có FOV ngang
+60°, nhìn theo -Z; renderer 3D dùng chung camera này.

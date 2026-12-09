@@ -40,11 +40,19 @@ public struct FilterSize: Sendable, Equatable, Codable {
     }
 
     /// Kích thước (pixel) cho một khuôn mặt cụ thể. Luôn > 0.
+    ///
+    /// `.eyeDistance` dùng `faceScale`: có khối đầu thì không co khi quay đầu.
     public func resolved(for face: FaceObservation) -> CGFloat {
+        resolved(for: face, unit: face.faceScale)
+    }
+
+    /// Như trên nhưng đơn vị (pixel cho 1 IPD) do caller đưa vào, ví dụ tính
+    /// tại độ sâu của anchor trên khối đầu.
+    public func resolved(for face: FaceObservation, unit: CGFloat) -> CGFloat {
         let raw: CGFloat
         switch basis {
         case .eyeDistance:
-            raw = face.eyeDistance * value
+            raw = unit * value
         case .faceWidth:
             raw = face.faceSize.width * value
         case .points:
@@ -203,21 +211,33 @@ public struct FilterTransform: Sendable, Equatable {
     public var horizontalScale: CGFloat
     /// Lật ngang ảnh quanh tâm (dùng cho sticker đối xứng như má hồng).
     public var mirrored: Bool
+    /// Perspective: vị trí 4 góc ảnh (trên-trái, trên-phải, dưới-phải,
+    /// dưới-trái của ảnh gốc) trong frame pixel space. Có giá trị thì renderer
+    /// dùng 4 góc này thay cho center/size/rotation (đã tính sẵn mirror).
+    public var corners: [CGPoint]?
 
     public init(center: CGPoint,
                 size: CGSize,
                 rotation: Double = 0,
                 horizontalScale: CGFloat = 1,
-                mirrored: Bool = false) {
+                mirrored: Bool = false,
+                corners: [CGPoint]? = nil) {
         self.center = center
         self.size = size
         self.rotation = rotation
         self.horizontalScale = horizontalScale
         self.mirrored = mirrored
+        self.corners = corners?.count == 4 ? corners : nil
     }
 
     /// Hộp bao trục song song của layer (dùng cho debug overlay và test).
     public var boundingBox: CGRect {
+        if let corners {
+            let xs = corners.map(\.x), ys = corners.map(\.y)
+            let minX = xs.min() ?? center.x, maxX = xs.max() ?? center.x
+            let minY = ys.min() ?? center.y, maxY = ys.max() ?? center.y
+            return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
+        }
         let halfWidth: CGFloat = size.width * horizontalScale / 2
         let halfHeight: CGFloat = size.height / 2
         let c: CGFloat = CGFloat(cos(rotation))
@@ -252,20 +272,24 @@ public struct FilterTransform: Sendable, Equatable {
 public struct FilterTransform3D: Sendable, Equatable {
 
     public var anchorPoint: CGPoint
-    /// Độ sâu (mét): ước lượng từ Vision hoặc thật từ ARKit.
+    /// Độ sâu (mét): từ khối đầu đã khớp, hoặc ước lượng từ khoảng cách hai mắt.
     public var depth: Float
     /// Roll · yaw · pitch.
     public var orientation: simd_quatf
     /// Tỉ lệ model (model chuẩn hoá: hai mắt cách nhau 1 đơn vị).
     public var scale: Float
+    /// Khối đầu đã khớp (cho head occluder đúng kích thước đầu thật).
+    public var head: HeadPose?
 
     public init(anchorPoint: CGPoint,
                 depth: Float,
                 orientation: simd_quatf = simd_quatf(angle: 0, axis: [0, 0, 1]),
-                scale: Float = 1) {
+                scale: Float = 1,
+                head: HeadPose? = nil) {
         self.anchorPoint = anchorPoint
         self.depth = depth
         self.orientation = orientation
         self.scale = scale
+        self.head = head
     }
 }

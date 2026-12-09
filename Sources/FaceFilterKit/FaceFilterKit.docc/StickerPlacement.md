@@ -12,7 +12,7 @@
   "placement": {
     "preset": "aboveHead",
     "width": 3.0,
-    "offset": { "dx": 0, "dy": 1.0 },
+    "offset": { "dx": 0, "dy": 0.6 },
     "pivot": "bottom",
     "rotation": "followRoll",
     "yawPerspective": false,
@@ -34,8 +34,14 @@
 
 ## Preset
 
-`.aboveHead` đặt đáy ảnh ngay trên trán; `.eyes` quanh hai mắt; `.upperLip` trên
-môi; `.cheeks` vẽ hai bên và mirror ảnh thứ hai.
+`.aboveHead` đặt đáy ảnh ở đỉnh đầu (`headTop`, lùi về sau trán như đầu thật).
+Đỉnh đầu là đỉnh hộp sọ, chưa tính tóc, nên thường cần `dy` dương khoảng 0.6–0.8 để sticker ngồi trên tóc. `.eyes` đặt quanh hai mắt, `.upperLip`
+trên môi, `.cheeks` vẽ hai bên và mirror ảnh thứ hai. Các preset dán lên mặt
+bật `yawPerspective`, nên co theo phối cảnh khi quay đầu.
+
+Anchor dùng được trong JSON: `eyesCenter`, `forehead`, `noseTip`, `upperLip`,
+`mouthCenter`, `chin`, `headTop`, `leftEar`, `rightEar`, `leftCheek`,
+`rightCheek`, `cheeks`.
 
 ## Decode có thông báo lỗi
 

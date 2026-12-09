@@ -8,8 +8,13 @@ import CoreGraphics
 import UIKit
 import FaceFilterCore
 
-/// Overlay debug: bounding box, landmark và anchor của mặt.
+/// Overlay debug: bounding box, landmark, anchor và khối đầu 3D của mặt.
 public final class DebugOverlayView: UIView {
+
+    /// Vẽ khối đầu đã khớp: 3 trục, điểm chuẩn, đỉnh đầu, sai số.
+    public var showsHead = true {
+        didSet { setNeedsDisplay() }
+    }
 
     public var showsLandmarks = true {
         didSet { setNeedsDisplay() }
@@ -76,7 +81,11 @@ public final class DebugOverlayView: UIView {
                 }
             }
 
-            let anchors: [FaceAnchor] = [.forehead, .eyesCenter, .noseTip, .upperLip, .chin]
+            if showsHead, let head = face.head {
+                drawHead(head, mapping: mapping, in: context)
+            }
+
+            let anchors: [FaceAnchor] = [.headTop, .forehead, .eyesCenter, .noseTip, .upperLip, .chin]
             context.setStrokeColor(UIColor.green.cgColor)
             for anchor in anchors {
                 guard let point = anchor.point(on: face) else { continue }
@@ -88,6 +97,34 @@ public final class DebugOverlayView: UIView {
                 context.strokePath()
             }
         }
+    }
+
+    private func drawHead(_ head: HeadPose, mapping: ViewMapping, in context: CGContext) {
+        let origin = mapping.point(head.project(SIMD3<Float>.zero))
+        let axes: [(SIMD3<Float>, UIColor)] = [
+            (SIMD3<Float>(1, 0, 0), .red),
+            (SIMD3<Float>(0, 1, 0), .green),
+            (SIMD3<Float>(0, 0, 1), .cyan),
+        ]
+        for (axis, color) in axes {
+            context.setStrokeColor(color.cgColor)
+            context.move(to: origin)
+            context.addLine(to: mapping.point(head.project(axis)))
+            context.strokePath()
+        }
+
+        // Điểm chuẩn đã chiếu: xanh = khớp tốt, cam = sai số lớn.
+        let good = head.fitError < 0.06
+        context.setFillColor((good ? UIColor.systemGreen : UIColor.systemOrange).cgColor)
+        for point in HeadModel.Point.allCases {
+            let mapped = mapping.point(head.project(point))
+            context.fillEllipse(in: CGRect(x: mapped.x - 2, y: mapped.y - 2, width: 4, height: 4))
+        }
+
+        let label = String(format: "err %.3f", head.fitError) as NSString
+        label.draw(at: CGPoint(x: origin.x + 6, y: origin.y + 6),
+                   withAttributes: [.font: UIFont.monospacedSystemFont(ofSize: 10, weight: .regular),
+                                    .foregroundColor: UIColor.white])
     }
 }
 #endif

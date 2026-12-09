@@ -5,7 +5,7 @@
 
 import Foundation
 
-/// Nguồn frame: camera (AVFoundation), ARKit, file video, hoặc pipeline có sẵn
+/// Nguồn frame: camera (AVFoundation), file video, hoặc pipeline có sẵn
 /// của caller.
 public protocol VideoFrameSource: AnyObject, Sendable {
 

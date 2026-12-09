@@ -23,6 +23,7 @@ model 3D hoặc fallback.
 ### Khái niệm
 
 - <doc:CoordinateSpaces>
+- <doc:HeadModel>
 - <doc:CustomFilters>
 - <doc:StickerPlacement>
 - <doc:ThreeD>

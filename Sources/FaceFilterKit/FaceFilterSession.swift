@@ -117,7 +117,8 @@ public final class FaceFilterSession: ObservableObject {
             pipeline: FaceFilterPipeline(registry: registry,
                                          trackingProvider: provider,
                                          renderer: rendererInstance,
-                                         smoothing: configuration.smoothing)
+                                         smoothing: configuration.smoothing,
+                                         headModel: configuration.headModel)
         )
         self.recordingStream = stream
         self.recordingContinuation = continuation

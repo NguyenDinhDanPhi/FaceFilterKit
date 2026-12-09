@@ -32,7 +32,7 @@ Preview trên SwiftUI dùng `FaceFilterCameraView(session:)`; trên UIKit gắn
 
 ## Pipeline không cần camera
 
-Caller có frame riêng (file, RTMP, ARKit) dùng `FaceFilterPipeline`:
+Caller có frame riêng (camera của app, file, RTMP) dùng `FaceFilterPipeline`:
 
 ```swift
 let registry = FilterRegistry()

@@ -21,6 +21,11 @@ await session.start()
 `FaceFilterRenderers.preferred3D()` chọn RealityKit trên iOS 18 và Core Image
 trên máy cũ.
 
+Khi mặt có khối đầu (<doc:HeadModel>), `placement3D` lấy vị trí, độ sâu và hướng
+từ khối đầu đã khớp, nên model không co hay trôi khi quay đầu. Head occluder
+khi đó là ellipsoid đúng kích thước đầu thật, đặt ở tâm đầu, nên phần càng kính
+phía xa bị che đúng.
+
 ## Filter tự viết
 
 ```swift
@@ -30,12 +35,12 @@ struct CrownFilter: FaceFilter {
     let flat = FilterAsset.image(named: "crown_flat", in: .main)
 
     func layers(for face: FaceObservation, in context: FilterContext) -> [FilterLayer] {
-        guard let t3D = context.placement3D(at: .forehead, on: face, scale: 2.5,
-                                            offset: [0, 1.2, 0]),
-              let t2D = context.placement(at: .forehead, on: face,
+        // headTop: đỉnh đầu trên khối đầu 3D, đúng cả khi quay nghiêng.
+        guard let t3D = context.placement3D(at: .headTop, on: face, scale: 2.5),
+              let t2D = context.placement(at: .headTop, on: face,
                                           width: .eyeDistance(2.5),
                                           aspectRatio: 1.4,
-                                          offset: CGVector(dx: 0, dy: 1.2)) else {
+                                          pivot: .bottom) else {
             return []
         }
         return [.model(crown, transform: t3D, occludesWithHead: true,
@@ -51,7 +56,7 @@ struct CrownFilter: FaceFilter {
 đơn vị**; `FilterTransform3D.scale` là số mét trên một đơn vị.
 
 `HeadOccluder` dùng ellipsoid ghi depth để che temple/gọng nằm sau đầu. Đây là
-ước lượng từ Vision, không phải mesh đầu thật; ARKit sẽ chính xác hơn.
+ước lượng từ Vision, không phải mesh đầu thật.
 
 ## Giới hạn
 

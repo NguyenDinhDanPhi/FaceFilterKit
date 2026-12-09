@@ -25,13 +25,18 @@ public struct FaceObservation: Sendable, Identifiable, Equatable {
     /// Thời gian mặt này đã được theo dõi (giây), cho filter có animation.
     public let trackedDuration: TimeInterval
 
+    /// Khối đầu 3D đã khớp (`HeadModelFitter`). `nil` khi thiếu landmark, khớp
+    /// thất bại hoặc tắt head model; filter khi đó dùng đường 2D.
+    public let head: HeadPose?
+
     public init(id: FaceID,
                 boundingBox: CGRect,
                 landmarks: FaceLandmarks = .empty,
                 pose: FacePose = .zero,
                 confidence: Float = 1,
                 presence: Float = 1,
-                trackedDuration: TimeInterval = 0) {
+                trackedDuration: TimeInterval = 0,
+                head: HeadPose? = nil) {
         self.id = id
         self.boundingBox = boundingBox
         self.landmarks = landmarks
@@ -39,9 +44,11 @@ public struct FaceObservation: Sendable, Identifiable, Equatable {
         self.confidence = confidence
         self.presence = presence
         self.trackedDuration = trackedDuration
+        self.head = head
     }
 
-    /// Khoảng cách hai con ngươi (pixel). Thước đo scale chính.
+    /// Khoảng cách hai con ngươi **đo trên ảnh** (pixel). Co lại khi quay đầu;
+    /// dùng `faceScale` làm đơn vị kích thước.
     ///
     /// Fallback: tâm hai mắt, rồi chiều rộng hộp bao. Luôn > 0 để phép chia an toàn.
     public var eyeDistance: CGFloat {
@@ -52,6 +59,17 @@ public struct FaceObservation: Sendable, Identifiable, Equatable {
             return max(FaceGeometry.distance(left, right), 1)
         }
         return max(boundingBox.width / 2.8, 1)
+    }
+
+    /// Đơn vị kích thước của filter (pixel cho 1 khoảng cách hai mắt).
+    ///
+    /// Có `head`: tính theo độ sâu thật của khối đầu nên **không co** khi quay
+    /// đầu. Không có: bằng `eyeDistance`.
+    public var faceScale: CGFloat {
+        if let head {
+            return max(head.pixelsPerUnit(), 1)
+        }
+        return eyeDistance
     }
 
     public var faceSize: CGSize {
@@ -79,6 +97,19 @@ public struct FaceObservation: Sendable, Identifiable, Equatable {
                         pose: pose,
                         confidence: confidence,
                         presence: presence ?? self.presence,
-                        trackedDuration: trackedDuration ?? self.trackedDuration)
+                        trackedDuration: trackedDuration ?? self.trackedDuration,
+                        head: head)
+    }
+
+    /// Bản sao với pose và khối đầu mới.
+    public func with(pose: FacePose, head: HeadPose?) -> FaceObservation {
+        FaceObservation(id: id,
+                        boundingBox: boundingBox,
+                        landmarks: landmarks,
+                        pose: pose,
+                        confidence: confidence,
+                        presence: presence,
+                        trackedDuration: trackedDuration,
+                        head: head)
     }
 }

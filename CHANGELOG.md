@@ -8,6 +8,20 @@ bắt đầu từ `1.0.0`.
 
 ### Added
 
+- Khối đầu 3D (`FaceFilterCore/Head`):
+  - Kiểu mới: `FaceCamera`, `HeadModel`, `HeadPose`, `HeadModelFitter`,
+    `HeadModelConfiguration`.
+  - Mỗi frame khớp PnP (Levenberg–Marquardt, Huber, trọng số theo độ nhìn
+    thấy), hiệu chỉnh hình dạng nhẹ theo người, làm mượt head pose bằng One Euro.
+  - `FaceObservation.head` và `faceScale`; anchor 3D (`.headTop`,
+    `.headCenter`, `.leftEar`, `.rightEar`, `FaceAnchor.head(id:_:)`).
+  - Sticker có perspective thật (`FilterTransform.corners`, vẽ bằng
+    `CIPerspectiveTransform`).
+  - `placement3D` và head occluder gắn vào khối đầu; `FilterTransform3D.head`.
+  - `FaceFilterSessionConfiguration.headModel` để tắt.
+  - `DebugOverlayView.showsHead`.
+  - Test `HeadFitReplayTests` chạy lại video thật.
+
 - Khung package `swift-tools-version: 5.9` với 10 target, bật kiểm tra
   StrictConcurrency; CI GitHub Actions chạy `swift test` và build iOS Simulator.
 - `LICENSE` (MIT) và `.gitignore` cho Xcode/SwiftPM.
@@ -90,7 +104,22 @@ bắt đầu từ `1.0.0`.
 - `HeadOccluder` xoay theo đầu thay vì luôn nằm sau anchor theo hướng camera:
   khi quay đầu, nửa xa của model không còn bị cắt thẳng. Khối che vẫn lấy kích
   thước theo scale model, chưa che hết càng kính phía xa.
-- `FaceFilterARKit` vẫn là khung.
+- Bỏ target `FaceFilterARKit` (khung rỗng) và hỗ trợ ARKit: package chỉ lo
+  filter trên frame của caller; ARKit tự giữ camera nên không dùng được với
+  camera/livestream của caller.
+
+### Changed
+
+- `FilterSize.eyeDistance` và offset dùng `faceScale` (từ khối đầu, không co
+  khi quay đầu) thay cho khoảng cách hai mắt đo trên ảnh.
+- `StickerPlacement.aboveHead` neo vào `.headTop` với offset 0, thay cho
+  `.forehead` cộng `dy: 1.0`. **Offset cũ phải chỉnh lại**: đỉnh đầu chưa tính tóc,
+  nên thường cần `dy` khoảng 0.6–0.8 (demo: mũ 0.8, tai thỏ 0.6).
+- Các preset `.eyes`, `.upperLip`, `.nose`, `.cheeks`, `.chin` bật
+  `yawPerspective`.
+- `FacePoseEstimator3D` chỉ gọi lại `FilterContext.placement3D`.
+- `FaceSpaceCamera` dùng toán của `FaceCamera`.
+- `FilterContext.placement` có thêm tham số `pivot`.
 
 ### Tests
 

@@ -6,12 +6,14 @@
 import CoreGraphics
 import Foundation
 import simd
+import FaceFilterCore
 
 /// Chuyển frame pixel space sang không gian camera 3D.
 ///
 /// Camera đặt tại gốc, nhìn theo trục -Z, FOV ngang mặc định 60° (khớp
 /// `FilterContext.placement3D`). Một điểm ở độ sâu `depth` mét được chiếu từ
-/// toạ độ pixel của frame.
+/// toạ độ pixel của frame. Toán dùng chung `FaceCamera` của Core (cùng camera
+/// với bộ khớp khối đầu), nên model 3D và khối đầu khớp nhau từng pixel.
 public struct FaceSpaceCamera: Sendable, Equatable {
 
     public var horizontalFieldOfView: Float
@@ -34,15 +36,8 @@ public struct FaceSpaceCamera: Sendable, Equatable {
         guard frameSize.width > 0, frameSize.height > 0, depth.isFinite else {
             return SIMD3<Float>(0, 0, -max(depth, 0.01))
         }
-        let clampedDepth = max(depth, 0.01)
-        let normalizedX = Float(anchorPoint.x / frameSize.width) * 2 - 1
-        let normalizedY = 1 - Float(anchorPoint.y / frameSize.height) * 2
-
-        let tanHalfHorizontal = tan(horizontalFieldOfView * .pi / 360)
-        let tanHalfVertical = tanHalfHorizontal * Float(frameSize.height / frameSize.width)
-        return SIMD3<Float>(normalizedX * clampedDepth * tanHalfHorizontal,
-                            normalizedY * clampedDepth * tanHalfVertical,
-                            -clampedDepth)
+        return FaceCamera(frameSize: frameSize, horizontalFieldOfView: horizontalFieldOfView)
+            .unproject(anchorPoint, depth: max(depth, 0.01))
     }
 
     /// Ma trận model: xoay → scale → dời tới anchor 3D.
