@@ -67,16 +67,37 @@ bắt đầu từ `1.0.0`.
     Permissions, Performance.
 - Demo đo trên iPhone 11 (iOS 26.6.2, Debug, 720p@30): 30–33 fps với 1 mặt,
   30–32 fps với 2 mặt; render 4.1–10.2 ms. Chưa đo 60 fps.
-- Các module còn lại (`FaceFilterARKit`, `FaceFilterRealityKit`) hiện là khung.
+- Phase 7:
+  - `FaceFilterRealityKit`: `RealityKitFilterRenderer` (iOS 18+) vẽ model vào
+    texture trong suốt rồi ghép frame, sprite 2D bằng `SpriteCompositor`.
+  - `FaceSpaceCamera`/`FacePoseEstimator3D` khớp perspective với `placement3D`.
+  - `ModelCache`, `HeadOccluder`, `Glasses3DFilter`, `Mustache3DFilter`, fallback 2D.
+  - `FaceFilterRenderers.preferred3D()` tự chọn RealityKit/Core Image.
+  - `FilterAsset.model(named:in:)`, `FaceFilterPipeline.setRenderer`, reset không
+    chặn main actor.
+  - Demo 3D trên iPhone 11/iOS 26.6.2: 30–32 fps, render 6,0–14,1 ms (warmup);
+    kính 3D hiển thị đúng vùng mắt.
+- Kính/râu 3D dùng `PhysicallyBasedMaterial` thay `UnlitMaterial` (gọng nhựa
+  bóng có clearcoat, tròng trong, phụ kiện kim loại, râu nhám).
+  `Lighting.imageBasedDefault` giờ có IBL thật (`StudioEnvironment`, ảnh
+  equirectangular sinh bằng code, +1.5 stop) và đèn key 10 000 lux từ
+  trên-trái. `applyOpacity` hỗ trợ vật liệu PBR (cả model USDZ). Chưa đo lại
+  thời gian render trên máy thật.
+- `FilterAsset.curvedCard(imageNamed:in:arcDegrees:)`: ảnh PNG dán lên tấm cong
+  (mesh sinh bằng code, PBR, alpha từ ảnh) để renderer 3D vẽ như model. Demo có
+  `BeardFilter`/`Beard3DFilter` (nút "Ria", thay nút "Râu"; cùng vị trí và
+  kích thước với `MustacheFilter`).
+- `HeadOccluder` xoay theo đầu thay vì luôn nằm sau anchor theo hướng camera:
+  khi quay đầu, nửa xa của model không còn bị cắt thẳng. Khối che vẫn lấy kích
+  thước theo scale model, chưa che hết càng kính phía xa.
+- `FaceFilterARKit` vẫn là khung.
 
 ### Tests
 
-- 162 test chạy bằng `swift test` trên macOS: Core, Vision, Rendering và
-  BuiltIns (pipeline, tracking, adaptive cadence, sprite transform/opacity,
-  buffer pool, asset cache, kính/râu, JSON lỗi/thành công).
-- 14 test iOS-only chạy trên simulator: Camera (config, orientation, interruption,
-  photo, movie recorder) và Session với frame source/provider/renderer giả
-  (start/stop, capture photo, record video, maximumFaces).
+- 167 test chạy bằng `swift test` trên macOS: Core, Vision, Rendering, BuiltIns
+  và toán 3D (`FaceSpaceCamera`, `FacePoseEstimator3D`).
+- 22 test iOS-only chạy trên simulator: Camera/Session mock và RealityKit
+  renderer 3D (transparent overlay, model, fallback, preferred3D).
 - Độ phủ `FaceFilterCore`: 93.8% dòng, 88.8% vùng.
 - Fixture ảnh mặt public domain trong `Tests/FaceFilterTrackingTests/Fixtures/`,
   có README ghi nguồn và giấy phép.

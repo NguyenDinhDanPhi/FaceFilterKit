@@ -53,7 +53,7 @@ final class BuiltInFiltersTests: XCTestCase {
         XCTAssertEqual(transform.center.x, 360, accuracy: 0.001)
         XCTAssertEqual(transform.center.y, 641, accuracy: 0.001)
         XCTAssertEqual(transform.size.width, 1.4 * 120, accuracy: 0.001)
-        XCTAssertEqual(transform.size.height, transform.size.width / 2.0, accuracy: 0.001)
+        XCTAssertEqual(transform.size.height, transform.size.width / (1400.0 / 522.0), accuracy: 0.001)
     }
 
     func testAssetsAreInBundleAndDecode() throws {
@@ -64,8 +64,8 @@ final class BuiltInFiltersTests: XCTestCase {
         XCTAssertEqual(glasses.extent.height, 240, accuracy: 0.001)
 
         let mustache = try cache.image(for: MustacheFilter().assets[0])
-        XCTAssertEqual(mustache.extent.width, 400, accuracy: 0.001)
-        XCTAssertEqual(mustache.extent.height, 200, accuracy: 0.001)
+        XCTAssertEqual(mustache.extent.width, 1400, accuracy: 0.001)
+        XCTAssertEqual(mustache.extent.height, 522, accuracy: 0.001)
     }
 
     func testRegisterBuiltInsIsIdempotent() throws {

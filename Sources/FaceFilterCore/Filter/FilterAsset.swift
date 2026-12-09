@@ -15,6 +15,8 @@ public struct FilterAsset: Hashable, @unchecked Sendable {
         /// Tên file (không cần extension) trong bundle. `nil` bundleIdentifier = main bundle.
         case imageName(String, bundleIdentifier: String?)
         case image(CGImage)
+        /// Model 3D trong bundle (usdz/reality), dùng bởi renderer 3D.
+        case model(String, bundleIdentifier: String?)
         case file(URL)
     }
 
@@ -36,6 +38,14 @@ public struct FilterAsset: Hashable, @unchecked Sendable {
 
     public static func image(_ image: CGImage, id: String) -> FilterAsset {
         FilterAsset(id: "image:\(id)", source: .image(image))
+    }
+
+    /// Model 3D trong bundle. Renderer 2D bỏ qua và dùng layer fallback.
+    public static func model(named name: String, in bundle: Bundle = .main) -> FilterAsset {
+        let bundleIdentifier = (bundle === Bundle.main) ? nil : bundle.bundleIdentifier
+        let suffix = bundleIdentifier ?? "main"
+        return FilterAsset(id: "model:\(suffix):\(name)",
+                           source: .model(name, bundleIdentifier: bundleIdentifier))
     }
 
     public static func file(_ url: URL) -> FilterAsset {

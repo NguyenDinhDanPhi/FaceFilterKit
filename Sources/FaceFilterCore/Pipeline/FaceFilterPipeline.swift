@@ -23,11 +23,12 @@ public final class FaceFilterPipeline: @unchecked Sendable {
         var lastTimestamp: CMTime?
         var metrics = PipelineMetrics()
         var warnedLayerKinds: Set<FilterLayer.Kind> = []
+        var needsReset = false
     }
 
     private let registry: FilterRegistry
     private let trackingProvider: any FaceTrackingProvider
-    private let renderer: any FaceFilterRenderer
+    private let rendererState: LockedState<any FaceFilterRenderer>
     private let matcher: FaceTrackMatcher
     private let smoother: LandmarkSmoother
     private let presence: FacePresence
@@ -42,16 +43,32 @@ public final class FaceFilterPipeline: @unchecked Sendable {
                 smoothing: SmoothingConfiguration = .default) {
         self.registry = registry
         self.trackingProvider = trackingProvider
-        self.renderer = renderer
+        self.rendererState = LockedState(renderer)
         self.matcher = FaceTrackMatcher()
         self.smoother = LandmarkSmoother(configuration: smoothing)
         self.presence = FacePresence(configuration: smoothing)
+    }
+
+    /// Đổi renderer (ví dụ chuyển 2D ↔ 3D) an toàn với frame đang chạy.
+    public func setRenderer(_ renderer: any FaceFilterRenderer) {
+        rendererState.withLock { $0 = renderer }
+        state.withLock { $0.warnedLayerKinds.removeAll() }
     }
 
     /// Xử lý một frame. Không có filter bật → trả nguyên `frame`.
     public func process(_ frame: VideoFrame) -> VideoFrame {
         processLock.lock()
         defer { processLock.unlock() }
+
+        if state.withLock({ state in
+            let needsReset = state.needsReset
+            state.needsReset = false
+            return needsReset
+        }) {
+            matcher.reset()
+            smoother.reset()
+            presence.reset()
+        }
 
         let frameStart = Self.now()
         let frameTime = Self.seconds(frame.timestamp)
@@ -61,6 +78,7 @@ public final class FaceFilterPipeline: @unchecked Sendable {
         defer { os_signpost(.end, log: Self.signpostLog, name: "PipelineProcess", signpostID: processID) }
 
         let snapshot = registry.snapshot()
+        let renderer = rendererState.withLock { $0 }
         guard !snapshot.isEmpty else {
             state.withLock { state in
                 state.metrics.processedFrames += 1
@@ -122,8 +140,10 @@ public final class FaceFilterPipeline: @unchecked Sendable {
         for layer in layers {
             if renderer.supportedLayerKinds.contains(layer.kind) {
                 drawable.append(layer)
-            } else if let fallback = layer.fallback,
+            } else if var fallback = layer.fallback,
                       renderer.supportedLayerKinds.contains(fallback.kind) {
+                fallback.opacity *= layer.opacity
+                fallback.zIndex = layer.zIndex
                 drawable.append(fallback)
             } else {
                 unsupported.insert(layer.kind)
@@ -142,7 +162,7 @@ public final class FaceFilterPipeline: @unchecked Sendable {
                 state.metrics.lastFilterTime = filterTime
                 state.metrics.lastFrameTime = Self.now() - frameStart
             }
-            warnOnce(unsupported)
+            warnOnce(unsupported, renderer: renderer)
             return frame
         }
 
@@ -178,7 +198,7 @@ public final class FaceFilterPipeline: @unchecked Sendable {
             state.metrics.lastRenderTime = renderTime
             state.metrics.lastFrameTime = Self.now() - frameStart
         }
-        warnOnce(unsupported)
+        warnOnce(unsupported, renderer: renderer)
 
         return output
     }
@@ -186,18 +206,16 @@ public final class FaceFilterPipeline: @unchecked Sendable {
     /// Xoá state tracking/smoothing/presence và metrics. Gọi khi đổi camera, đổi
     /// orientation hoặc sau gián đoạn.
     public func reset() {
-        processLock.lock()
-        defer { processLock.unlock() }
-
+        // Reset từ main có thể chạy trong lúc pipeline đang render 3D và chờ
+        // main actor. Không lấy processLock ở đây; state nặng (matcher/smoother)
+        // được reset ở đầu frame kế tiếp.
         trackingProvider.reset()
-        matcher.reset()
-        smoother.reset()
-        presence.reset()
         state.withLock { state in
             state.latestFaces = []
             state.lastTimestamp = nil
             state.metrics = PipelineMetrics()
             state.warnedLayerKinds = []
+            state.needsReset = true
         }
     }
 
@@ -226,7 +244,8 @@ public final class FaceFilterPipeline: @unchecked Sendable {
         }
     }
 
-    private func warnOnce(_ kinds: Set<FilterLayer.Kind>) {
+    private func warnOnce(_ kinds: Set<FilterLayer.Kind>,
+                          renderer: any FaceFilterRenderer) {
         guard !kinds.isEmpty else { return }
         let newKinds = state.withLock { state -> Set<FilterLayer.Kind> in
             let unseen = kinds.subtracting(state.warnedLayerKinds)

@@ -25,6 +25,7 @@ model 3D hoặc fallback.
 - <doc:CoordinateSpaces>
 - <doc:CustomFilters>
 - <doc:StickerPlacement>
+- <doc:ThreeD>
 
 ### Vận hành
 

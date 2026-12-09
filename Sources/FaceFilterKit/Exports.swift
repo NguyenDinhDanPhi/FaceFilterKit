@@ -7,6 +7,7 @@
 @_exported import FaceFilterTracking
 @_exported import FaceFilterRendering
 @_exported import FaceFilterBuiltIns
+@_exported import FaceFilterRealityKit
 
 #if os(iOS)
 @_exported import FaceFilterCamera

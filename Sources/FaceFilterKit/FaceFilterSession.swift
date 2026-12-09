@@ -155,6 +155,12 @@ public final class FaceFilterSession: ObservableObject {
 
     /// Đổi số mặt tối đa (1 = một mặt, > 1 = nhiều mặt) khi đang chạy.
     /// Chỉ có tác dụng với `VisionFaceTrackingProvider`; provider khác bỏ qua.
+    /// Đổi renderer khi đang chạy (2D ↔ 3D). Layer `.model` tự rơi về fallback
+    /// nếu renderer mới không hỗ trợ.
+    public func setRenderer(_ renderer: any FaceFilterRenderer) {
+        runtime.pipeline.setRenderer(renderer)
+    }
+
     public func setMaximumFaces(_ value: Int) {
         let clamped = min(max(value, 1), 10)
         maximumFaces = clamped

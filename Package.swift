@@ -37,11 +37,12 @@ let package = Package(
         .target(name: "FaceFilterUI", dependencies: ["FaceFilterCore"], swiftSettings: strictConcurrency),
         .target(name: "FaceFilterKit",
                 dependencies: ["FaceFilterCore", "FaceFilterTracking", "FaceFilterCamera",
-                               "FaceFilterRendering", "FaceFilterBuiltIns", "FaceFilterUI"],
+                               "FaceFilterRendering", "FaceFilterBuiltIns", "FaceFilterUI",
+                               "FaceFilterRealityKit"],
                 swiftSettings: strictConcurrency),
         .target(name: "FaceFilterARKit", dependencies: ["FaceFilterCore"], swiftSettings: strictConcurrency),
         // Target vẫn theo platform iOS 15 của package; API bên trong gắn @available(iOS 18, *).
-        .target(name: "FaceFilterRealityKit", dependencies: ["FaceFilterCore", "FaceFilterRendering"],
+        .target(name: "FaceFilterRealityKit", dependencies: ["FaceFilterCore", "FaceFilterRendering", "FaceFilterBuiltIns"],
                 resources: [.process("BuiltIns3D/Resources")], swiftSettings: strictConcurrency),
         .target(name: "FaceFilterTesting", dependencies: ["FaceFilterCore"], swiftSettings: strictConcurrency),
 

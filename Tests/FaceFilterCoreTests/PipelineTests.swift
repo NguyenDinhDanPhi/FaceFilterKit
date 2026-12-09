@@ -41,7 +41,7 @@ private struct ModelWithFallbackFilter: FaceFilter {
         let fallback = FilterLayer.sprite(asset,
                                           transform: FilterTransform(center: .zero,
                                                                      size: CGSize(width: 10, height: 10)))
-        return [.model(asset, transform: transform3D, fallback: fallback)]
+        return [.model(asset, transform: transform3D, fallback: fallback, opacity: 0.5, zIndex: 7)]
     }
 }
 
@@ -229,6 +229,8 @@ final class FaceFilterPipelineTests: XCTestCase {
         XCTAssertEqual(renderer.renderCallCount, 1)
         XCTAssertEqual(renderer.lastLayers?.count, 1)
         XCTAssertEqual(renderer.lastLayers?.first?.kind, .sprite)
+        XCTAssertEqual(renderer.lastLayers?.first?.opacity ?? -1, 0.5, accuracy: 1e-6)
+        XCTAssertEqual(renderer.lastLayers?.first?.zIndex, 7)
         XCTAssertEqual(pipeline.metrics.renderedFrames, 1)
     }
 

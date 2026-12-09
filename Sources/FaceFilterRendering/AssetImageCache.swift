@@ -81,6 +81,9 @@ package final class AssetImageCache: @unchecked Sendable {
             }
             return image
 
+        case .model:
+            throw FaceFilterError(.assetNotFound, "Asset 3D không phải ảnh")
+
         case let .imageName(name, bundleIdentifier):
             guard let url = Self.url(forImageNamed: name, bundleIdentifier: bundleIdentifier),
                   let image = CIImage(contentsOf: url, options: [.applyOrientationProperty: true]) else {
